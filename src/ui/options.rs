@@ -33,24 +33,23 @@ pub struct OptionsButtonWidget {
 }
 
 impl OptionsButtonWidget {
-    pub fn new(assets: &Rc<Assets>, open_time: f32) -> Self {
+    pub fn new(context: &Context, open_time: f32) -> Self {
+        let assets = &context.assets;
+        let themes = vec![
+            PaletteWidget::new("Classic", Theme::classic()),
+            PaletteWidget::new("Frostlight", Theme::frostlight()),
+            PaletteWidget::new("Stargazer", Theme::stargazer()),
+            PaletteWidget::new("Corruption", Theme::corruption()),
+            PaletteWidget::new("Linksider", Theme::linksider()),
+            PaletteWidget::new("Oxide", Theme::oxide()),
+            // NOTE: custom themes are loaded later
+        ];
         Self {
             state: WidgetState::new().with_sfx(WidgetSfxConfig::hover()),
             open_time: Bounded::new_zero(open_time),
             button: IconWidget::new(assets.atlas.settings()),
             volume: IconWidget::new(assets.atlas.volume_mute()).colored(ThemeColor::Danger),
-            options: OptionsWidget::new(
-                assets,
-                vec![
-                    // TODO: custom palettes
-                    PaletteWidget::new("Classic", Theme::classic()),
-                    PaletteWidget::new("Frostlight", Theme::frostlight()),
-                    PaletteWidget::new("Stargazer", Theme::stargazer()),
-                    PaletteWidget::new("Corruption", Theme::corruption()),
-                    PaletteWidget::new("Linksider", Theme::linksider()),
-                    PaletteWidget::new("Oxide", Theme::oxide()),
-                ],
-            ),
+            options: OptionsWidget::new(assets, themes),
         }
     }
 }
@@ -134,7 +133,7 @@ impl OptionsWidget {
             profile: ProfileWidget::new(assets),
             separator: WidgetState::new(),
             volume: VolumeWidget::new(),
-            palette: PaletteChooseWidget::new(palettes),
+            palette: PaletteChooseWidget::new(assets, palettes),
             graphics: GraphicsWidget::new(assets),
             cursor: CursorWidget::new(assets),
             gameplay: GameplayWidget::new(),
@@ -200,6 +199,7 @@ impl StatefulWidget for OptionsWidget {
         self.separator.update(separator, context);
 
         let mut options = state.context.get_options();
+        let mut custom_themes = state.context.get_themes();
         let spacing = context.layout_size;
 
         let volume = main.cut_top(5.0 * context.layout_size);
@@ -207,7 +207,11 @@ impl StatefulWidget for OptionsWidget {
         // main.cut_top(spacing);
 
         let palette = main.clone().cut_top(6.0 * context.layout_size);
-        self.palette.update(palette, context, &mut options.theme);
+        self.palette.update(
+            palette,
+            context,
+            &mut (&mut options.theme, &mut custom_themes),
+        );
         main.cut_top(self.palette.state.position.height());
         main.cut_top(spacing);
 
@@ -236,6 +240,7 @@ impl StatefulWidget for OptionsWidget {
         state.player_size.target = cursor_size;
 
         state.context.set_options(options);
+        state.context.set_themes(custom_themes);
 
         // Limit scroll to the contents
         self.content_size = main_top - main.max.y + context.font_size * 2.0;

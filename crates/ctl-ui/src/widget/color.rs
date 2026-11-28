@@ -2,27 +2,31 @@ use super::*;
 
 use crate::layout::AreaOps;
 
-use ctl_assets::{Theme, ThemeColor};
+use ctl_assets::{Assets, CustomTheme, CustomThemes, Theme, ThemeColor};
 use ctl_core::types::Name;
 
 pub struct PaletteChooseWidget {
     pub state: WidgetState,
     pub title: TextWidget,
-    pub palettes: Vec<PaletteWidget>,
+    pub palettes_builtin: Vec<PaletteWidget>,
+    pub palettes_custom: Vec<PaletteWidget>,
+    pub create_palette: ButtonWidget,
 }
 
 impl PaletteChooseWidget {
-    pub fn new(options: Vec<PaletteWidget>) -> Self {
+    pub fn new(_assets: &Assets, builtin: Vec<PaletteWidget>) -> Self {
         Self {
             state: WidgetState::new(),
             title: TextWidget::new("Palette"),
-            palettes: options,
+            palettes_builtin: builtin,
+            palettes_custom: vec![],
+            create_palette: ButtonWidget::new("+"),
         }
     }
 }
 
 impl StatefulWidget for PaletteChooseWidget {
-    type State<'a> = Theme;
+    type State<'a> = (&'a mut Theme, &'a mut CustomThemes);
 
     fn state_mut(&mut self) -> &mut WidgetState {
         &mut self.state
@@ -32,9 +36,18 @@ impl StatefulWidget for PaletteChooseWidget {
         &mut self,
         position: Aabb2<f32>,
         context: &mut UiContext,
-        state: &mut Self::State<'_>,
+        (state, themes): &mut Self::State<'_>,
     ) {
         let mut main = position;
+
+        // sync custom palettes
+        ctl_util::sync_len(&mut self.palettes_custom, themes.0.len(), |_| {
+            PaletteWidget::new("", Theme::default())
+        });
+        for (widget, theme) in itertools::izip![&mut self.palettes_custom, &themes.0] {
+            widget.name.text = theme.name.clone();
+            widget.palette = theme.palette;
+        }
 
         let title = main.cut_top(context.font_size * 1.5);
         self.title.update(title, context);
@@ -44,14 +57,30 @@ impl StatefulWidget for PaletteChooseWidget {
             .extend_down(context.font_size * 1.2);
         let rows = row.stack(
             vec2(0.0, -row.height() - context.layout_size * 0.1),
-            self.palettes.len(),
+            self.palettes_builtin.len() + self.palettes_custom.len() + 1,
         );
         let min_y = rows.last().unwrap().min.y;
-        for (palette, pos) in self.palettes.iter_mut().zip(rows) {
+        let create = *rows.last().unwrap();
+
+        for (palette, pos) in
+            itertools::chain![&mut self.palettes_builtin, &mut self.palettes_custom].zip(rows)
+        {
             palette.update(pos, context, state);
             if palette.state.mouse_left.clicked {
-                *state = palette.palette;
+                **state = palette.palette;
             }
+        }
+
+        self.create_palette.update(
+            create.align_aabb(vec2(0.5, 0.75) * create.size(), vec2(0.5, 0.5)),
+            context,
+        );
+        if self.create_palette.text.state.mouse_left.clicked {
+            // create a new palette - take the active one as base
+            themes.0.push(CustomTheme {
+                name: "Custom".into(),
+                palette: **state,
+            });
         }
 
         let mut position = position;
@@ -75,6 +104,11 @@ impl PaletteWidget {
             name: TextWidget::new(name),
             palette,
         }
+    }
+
+    pub fn custom(mut self) -> Self {
+        // TODO: delete, edit, rename
+        self
     }
 }
 

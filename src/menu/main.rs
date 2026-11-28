@@ -371,7 +371,7 @@ impl MainUI {
                 .aligned(vec2(0.0, 0.5)),
             screen: WidgetState::new(),
             exit: ButtonWidget::new("Exit"),
-            options: OptionsButtonWidget::new(&context.assets, 0.25),
+            options: OptionsButtonWidget::new(&context, 0.25),
             join_community: TextWidget::new("Join our community!"),
             join_discord: IconButtonWidget::new_normal(context.assets.atlas.discord()),
             profile: ProfileWidget::new(&context.assets),

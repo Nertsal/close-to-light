@@ -8,6 +8,15 @@ use ctl_core::types::{FloatTime, Time, seconds_to_time, time_to_seconds};
 use geng::prelude::*;
 use geng_utils::bounded::Bounded;
 
+pub fn sync_len<T>(arr: &mut Vec<T>, target: usize, f: impl FnMut(usize) -> T) {
+    if arr.len() > target {
+        arr.drain(target..);
+    } else {
+        arr.extend((arr.len()..target).map(f));
+    }
+    debug_assert_eq!(arr.len(), target);
+}
+
 pub fn smoothstep<T: Float>(t: T) -> T {
     T::from_f32(3.0) * t * t - T::from_f32(2.0) * t * t * t
 }

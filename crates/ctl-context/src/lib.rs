@@ -8,7 +8,7 @@ pub use self::{music::*, sfx::*};
 use std::{cell::RefCell, rc::Rc};
 
 use anyhow::Result;
-use ctl_assets::{Assets, Options};
+use ctl_assets::{Assets, CustomThemes, Options};
 use ctl_client::Nertboard;
 use ctl_core::{
     prelude::{Id, Time},
@@ -18,6 +18,7 @@ use ctl_local::{Achievements, LevelCache, LocalMusic};
 use geng::prelude::{time::Duration, *};
 
 pub const OPTIONS_STORAGE: &str = "options";
+pub const THEMES_STORAGE: &str = "themes";
 
 #[derive(Clone)]
 pub struct Context {
@@ -33,6 +34,7 @@ pub struct Context {
     pub local: Rc<LevelCache>,
     pub achievements: Achievements,
     options: Rc<RefCell<Options>>,
+    custom_themes: Rc<RefCell<CustomThemes>>,
     /// Stack of status, that partially mimicks state transitions.
     status: Rc<RefCell<Vec<String>>>,
 }
@@ -47,6 +49,9 @@ impl Context {
         let options = Rc::new(RefCell::new(
             preferences::load(crate::OPTIONS_STORAGE).unwrap_or_default(),
         ));
+        let custom_themes = Rc::new(RefCell::new(
+            preferences::load(crate::THEMES_STORAGE).unwrap_or_default(),
+        ));
         Ok(Self {
             #[cfg(feature = "steam")]
             steam: None,
@@ -60,6 +65,7 @@ impl Context {
             local: Rc::new(LevelCache::load(client, fs, geng).await?),
             achievements: Achievements::new(),
             options,
+            custom_themes,
             status: Rc::new(RefCell::new(Vec::new())),
         })
     }
@@ -126,6 +132,18 @@ impl Context {
         if *old != options {
             preferences::save(crate::OPTIONS_STORAGE, &options);
             *old = options;
+        }
+    }
+
+    pub fn get_themes(&self) -> CustomThemes {
+        self.custom_themes.borrow().clone()
+    }
+
+    pub fn set_themes(&self, themes: CustomThemes) {
+        let mut old = self.custom_themes.borrow_mut();
+        if *old != themes {
+            preferences::save(crate::THEMES_STORAGE, &themes);
+            *old = themes;
         }
     }
 }

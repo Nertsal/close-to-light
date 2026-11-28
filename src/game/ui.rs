@@ -25,7 +25,7 @@ impl GameUI {
         leaderboard.pin.hide();
         leaderboard.reload.hide();
         Self {
-            options: OptionsButtonWidget::new(&context.assets, 0.25),
+            options: OptionsButtonWidget::new(context, 0.25),
             leaderboard_head: TextWidget::new("Leaderboard").rotated(Angle::from_degrees(90.0)),
             leaderboard,
             score: ScoreWidget::new(assets),

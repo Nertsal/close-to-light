@@ -927,9 +927,12 @@ impl UiRender {
                     // Palette
                     let palette = &ui.options.palette;
                     self.draw_text(&palette.title, framebuffer);
-                    for palette in &palette.palettes {
+                    for palette in
+                        itertools::chain![&palette.palettes_builtin, &palette.palettes_custom]
+                    {
                         self.draw_palette_widget(palette, theme, framebuffer);
                     }
+                    self.draw_button(&palette.create_palette, theme, framebuffer);
                 }
 
                 {

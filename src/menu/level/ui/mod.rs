@@ -57,7 +57,7 @@ impl MenuUI {
             exit: ButtonWidget::new("Back"),
             version: TextWidget::new(ctl_constants::GAME_VERSION.to_string())
                 .aligned(vec2(0.0, 0.5)),
-            options: OptionsButtonWidget::new(assets, 0.25),
+            options: OptionsButtonWidget::new(&context, 0.25),
 
             confirm: None,
             #[cfg(feature = "online")]

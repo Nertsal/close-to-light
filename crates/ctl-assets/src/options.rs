@@ -1,6 +1,10 @@
 use super::*;
 
+use ctl_core::types::Name;
 use serde::Deserializer;
+
+// NOTE !!!!!!!!!
+// Modifying most things in this file has to be backwards compatible to preserve user data.
 
 fn ok_or_default<'de, T, D>(deserializer: D) -> Result<T, D::Error>
 where
@@ -17,6 +21,7 @@ where
     }))
 }
 
+// NOTE: modifying this struct has to be backwards compatible to preserve user data.
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Options {
@@ -32,6 +37,17 @@ pub struct Options {
     pub cursor: CursorOptions,
     #[serde(deserialize_with = "ok_or_default")]
     pub gameplay: GameplayOptions,
+}
+
+// NOTE: modifying this struct has to be backwards compatible to preserve user data.
+#[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct CustomThemes(pub Vec<CustomTheme>);
+
+#[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CustomTheme {
+    pub name: Name,
+    pub palette: Theme,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
