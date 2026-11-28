@@ -42,7 +42,7 @@ impl StatefulWidget for PaletteChooseWidget {
 
         // sync custom palettes
         ctl_util::sync_len(&mut self.palettes_custom, themes.0.len(), |_| {
-            PaletteWidget::new("", Theme::default())
+            PaletteWidget::new(&context.context.assets, "", Theme::default()).custom()
         });
         for (widget, theme) in itertools::izip![&mut self.palettes_custom, &themes.0] {
             widget.name.text = theme.name.clone();
@@ -54,7 +54,8 @@ impl StatefulWidget for PaletteChooseWidget {
 
         let row = Aabb2::point(main.top_left())
             .extend_right(main.width())
-            .extend_down(context.font_size * 1.2);
+            .extend_down(context.font_size * 1.2)
+            .with_width(main.width() * 0.9, 0.5);
         let rows = row.stack(
             vec2(0.0, -row.height() - context.layout_size * 0.1),
             self.palettes_builtin.len() + self.palettes_custom.len() + 1,
@@ -62,13 +63,26 @@ impl StatefulWidget for PaletteChooseWidget {
         let min_y = rows.last().unwrap().min.y;
         let create = *rows.last().unwrap();
 
-        for (palette, pos) in
-            itertools::chain![&mut self.palettes_builtin, &mut self.palettes_custom].zip(rows)
+        let builtin_n = self.palettes_builtin.len();
+        let mut delete_palette = None;
+        for ((i, palette), pos) in
+            itertools::chain![&mut self.palettes_builtin, &mut self.palettes_custom]
+                .enumerate()
+                .zip(rows)
         {
+            let i = i.checked_sub(builtin_n);
             palette.update(pos, context, state);
-            if palette.state.mouse_left.clicked {
+            if palette.edit.icon.state.mouse_left.clicked {
+                // TODO
+            } else if palette.delete.icon.state.mouse_left.clicked {
+                delete_palette = i;
+            } else if palette.state.mouse_left.clicked {
                 **state = palette.palette;
             }
+        }
+
+        if let Some(i) = delete_palette {
+            themes.0.remove(i);
         }
 
         self.create_palette.update(
@@ -94,20 +108,29 @@ pub struct PaletteWidget {
     pub visual: WidgetState,
     pub name: TextWidget,
     pub palette: Theme,
+    pub edit: IconButtonWidget,
+    pub delete: IconButtonWidget,
 }
 
 impl PaletteWidget {
-    pub fn new(name: impl Into<Name>, palette: Theme) -> Self {
-        Self {
+    pub fn new(assets: &Assets, name: impl Into<Name>, palette: Theme) -> Self {
+        let mut w = Self {
             state: WidgetState::new().with_sfx(WidgetSfxConfig::hover_left()),
             visual: WidgetState::new(),
             name: TextWidget::new(name),
             palette,
-        }
+            edit: IconButtonWidget::new_normal(assets.atlas.edit()),
+            delete: IconButtonWidget::new_danger(assets.atlas.trash()),
+        };
+        w.edit.hide();
+        w.delete.hide();
+        w
     }
 
     pub fn custom(mut self) -> Self {
-        // TODO: delete, edit, rename
+        // TODO: rename
+        self.edit.show();
+        self.delete.show();
         self
     }
 }
@@ -143,6 +166,21 @@ impl StatefulWidget for PaletteWidget {
         let name = name.extend_left(-context.font_size * 0.2);
         self.name.align(vec2(0.0, 0.5));
         self.name.update(name, context);
+
+        let icon_size = vec2(18.0, 18.0) * context.pixel_size;
+        self.edit.update(
+            position
+                .align_aabb(icon_size, vec2(0.0, 0.5))
+                .translate(vec2(-icon_size.x, 0.0)),
+            context,
+        );
+        self.delete.update(
+            position
+                .align_aabb(icon_size, vec2(1.0, 0.5))
+                .translate(vec2(icon_size.x, 0.0)),
+            context,
+        );
+        // NOTE: button actions are handled by the caller
     }
 }
 

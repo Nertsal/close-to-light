@@ -1091,12 +1091,12 @@ impl UiRender {
     fn draw_palette_widget(
         &self,
         palette: &PaletteWidget,
-        theme: Theme,
+        global_theme: Theme,
         framebuffer: &mut ugli::Framebuffer,
     ) {
         let font_size = framebuffer.size().y as f32 * 0.04;
 
-        let mut theme = theme;
+        let mut theme = global_theme;
         if palette.state.hovered || palette.palette == theme {
             std::mem::swap(&mut theme.dark, &mut theme.light);
             self.fill_quad(palette.state.position, theme.dark, framebuffer);
@@ -1126,6 +1126,9 @@ impl UiRender {
             theme.light,
             framebuffer,
         );
+
+        self.draw_icon_button(&palette.edit, global_theme, framebuffer);
+        self.draw_icon_button(&palette.delete, global_theme, framebuffer);
     }
 
     fn draw_color_select(

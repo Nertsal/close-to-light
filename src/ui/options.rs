@@ -36,12 +36,12 @@ impl OptionsButtonWidget {
     pub fn new(context: &Context, open_time: f32) -> Self {
         let assets = &context.assets;
         let themes = vec![
-            PaletteWidget::new("Classic", Theme::classic()),
-            PaletteWidget::new("Frostlight", Theme::frostlight()),
-            PaletteWidget::new("Stargazer", Theme::stargazer()),
-            PaletteWidget::new("Corruption", Theme::corruption()),
-            PaletteWidget::new("Linksider", Theme::linksider()),
-            PaletteWidget::new("Oxide", Theme::oxide()),
+            PaletteWidget::new(assets, "Classic", Theme::classic()),
+            PaletteWidget::new(assets, "Frostlight", Theme::frostlight()),
+            PaletteWidget::new(assets, "Stargazer", Theme::stargazer()),
+            PaletteWidget::new(assets, "Corruption", Theme::corruption()),
+            PaletteWidget::new(assets, "Linksider", Theme::linksider()),
+            PaletteWidget::new(assets, "Oxide", Theme::oxide()),
             // NOTE: custom themes are loaded later
         ];
         Self {
