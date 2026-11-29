@@ -155,7 +155,8 @@ pub struct PaletteEditWidget {
     pub edit_slider1: SliderWidget,
     pub edit_slider2: SliderWidget,
     pub edit_slider3: SliderWidget,
-    // pub color_quad: WidgetState,
+    pub color_quad: WidgetState,
+    pub color_quad_point: vec2<f32>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -198,12 +199,13 @@ impl PaletteEditWidget {
             edit_slider1: SliderWidget::new("Slider 1").with_precision(0),
             edit_slider2: SliderWidget::new("Slider 2").with_precision(0),
             edit_slider3: SliderWidget::new("Slider 3").with_precision(0),
-            // color_quad: WidgetState::new(),
+            color_quad: WidgetState::new(),
+            color_quad_point: vec2::ZERO,
         }
     }
 
     pub fn desired_size(context: &UiContext) -> vec2<f32> {
-        vec2(6.0, 8.0) * context.font_size
+        vec2(6.0, 12.0) * context.font_size
     }
 }
 
@@ -292,6 +294,9 @@ impl StatefulWidget for PaletteEditWidget {
             }
         }
 
+        // relative position of the edit_color on the color quad
+        let quad_point: vec2<f32>;
+
         // Color components
         // TODO: select mode
         {
@@ -322,6 +327,20 @@ impl StatefulWidget for PaletteEditWidget {
                 slider.update_value(pos, context, &mut value, 0.0..=scale);
                 *comp = value / scale;
             }
+
+            if self.color_quad.mouse_left.pressed.is_some() {
+                let quad = self.color_quad.position;
+                quad_point =
+                    ((context.cursor.position - quad.min) / quad.size()).map(|x| x.clamp(0.0, 1.0));
+                hsla = Hsla {
+                    s: quad_point.x,
+                    l: quad_point.y,
+                    ..hsla
+                };
+            } else {
+                quad_point = vec2(hsla.s, hsla.l);
+            }
+
             if orig_hsla != hsla {
                 self.edit_color = ColorEnc::Hsla(hsla);
                 color = Rgba::from(hsla);
@@ -338,8 +357,11 @@ impl StatefulWidget for PaletteEditWidget {
             *tc = color;
         }
 
-        // let color = main.align_aabb(main.square_shortside().size(), vec2(0.5, 0.0));
-        // self.color_quad.update(color, context);
+        let color = main
+            .square_shortside()
+            .extend_uniform(-context.pixel_size * 8.0);
+        self.color_quad.update(color, context);
+        self.color_quad_point = color.align_pos(quad_point);
 
         context.update_focus(self.state.hovered);
     }

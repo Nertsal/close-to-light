@@ -219,6 +219,7 @@ pub struct Shaders {
     pub crt: Rc<ugli::Program>,
     pub noise_effects: Rc<ugli::Program>,
     pub color_correction: Rc<ugli::Program>,
+    pub color_quad_hsl: Rc<ugli::Program>,
 }
 
 #[derive(geng::asset::Load)]

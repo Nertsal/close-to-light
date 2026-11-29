@@ -1130,6 +1130,44 @@ impl UiRender {
                 self.draw_slider(&edit.edit_slider1, global_theme, framebuffer);
                 self.draw_slider(&edit.edit_slider2, global_theme, framebuffer);
                 self.draw_slider(&edit.edit_slider3, global_theme, framebuffer);
+
+                // color quad
+                // TODO: depends on color mode
+                let shader = &self.context.assets.shaders.color_quad_hsl;
+                let hue = edit.edit_color.as_hsla().h;
+                let quad = edit.color_quad.position.extend_uniform(font_size * 0.1);
+                let transform = mat3::translate(quad.center()) * mat3::scale(quad.size() / 2.0);
+                ugli::draw(
+                    framebuffer,
+                    shader,
+                    ugli::DrawMode::TriangleFan,
+                    &self.util.unit_quad,
+                    (
+                        ugli::uniforms! {
+                            u_model_matrix: transform,
+                            u_hue: hue,
+                        },
+                        &geng::PixelPerfectCamera.uniforms(framebuffer.size().as_f32()),
+                    ),
+                    draw_parameters(),
+                );
+
+                // color quad border
+                self.draw_outline(
+                    edit.color_quad.position.extend_uniform(font_size * 0.2),
+                    font_size * 0.1,
+                    global_theme.light,
+                    framebuffer,
+                );
+
+                // color quad point
+                let point = Aabb2::point(edit.color_quad_point).extend_uniform(font_size * 0.2);
+                self.draw_quad(
+                    point.extend_uniform(-font_size * 0.1),
+                    global_theme.dark,
+                    framebuffer,
+                );
+                self.draw_outline(point, font_size * 0.1, global_theme.highlight, framebuffer);
             },
         );
     }
