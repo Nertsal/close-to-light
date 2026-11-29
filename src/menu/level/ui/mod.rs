@@ -130,6 +130,7 @@ impl MenuUI {
             self.practice.update(position, state, context);
         }
 
+        // Confirm popup
         if let Some(confirm) = &mut self.confirm {
             let size = vec2(20.0, 10.0) * layout_size;
             let window = screen.align_aabb(size, vec2(0.5, 0.5));
@@ -163,6 +164,18 @@ impl MenuUI {
             self.confirm = Some(confirm);
         }
 
+        // Notifications
+        for message in state.notifications.drain(..) {
+            self.notifications.notify(message);
+        }
+        self.notifications.update(right, context);
+
+        // Options
+        let options = right.extend_positive(-vec2(2.0, 0.5) * layout_size);
+        self.options.update(options, context, &mut state.options);
+        context.update_focus(self.options.options.state.hovered);
+
+        // Sync
         #[cfg(feature = "online")]
         if let Some(sync) = &mut self.sync {
             let size = vec2(20.0, 17.0) * layout_size;
@@ -174,11 +187,6 @@ impl MenuUI {
                 self.sync = None;
             }
         }
-
-        for message in state.notifications.drain(..) {
-            self.notifications.notify(message);
-        }
-        self.notifications.update(right, context);
 
         if self.explore.state.visible {
             let size = vec2(50.0, 30.0) * layout_size;
@@ -291,8 +299,6 @@ impl MenuUI {
             }
         }
 
-        let options = right.extend_positive(-vec2(2.0, 0.5) * layout_size);
-
         right.cut_left(2.0 * layout_size);
         right.cut_right(5.0 * layout_size);
         right.cut_top(3.5 * layout_size);
@@ -378,9 +384,6 @@ impl MenuUI {
             .extend_positive(vec2(6.5 * font_size, 0.0))
             .extend_down(font_size);
         self.version.update(version, &context.scale_font(0.7));
-
-        self.options.update(options, context, &mut state.options);
-        context.update_focus(self.options.options.state.hovered);
 
         !context.can_focus()
     }

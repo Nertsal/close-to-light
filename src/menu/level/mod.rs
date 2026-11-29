@@ -779,7 +779,16 @@ impl geng::State for LevelMenu {
                     sync.window.request = Some(WidgetRequest::Close);
                     return;
                 }
-                if self.ui.practice.window.show.time.is_above_min() {
+                if self
+                    .ui
+                    .options
+                    .options
+                    .palette
+                    .edit_palette
+                    .take()
+                    .is_some()
+                {
+                } else if self.ui.practice.window.show.time.is_above_min() {
                     self.ui.practice.window.request = Some(WidgetRequest::Close);
                 } else if self.ui.explore.window.show.time.is_above_min() {
                     self.ui.explore.window.request = Some(WidgetRequest::Close);

@@ -60,6 +60,10 @@ impl StatefulWidget for PaletteChooseWidget {
                 let mut edit_state = (&mut custom.name, &mut custom.palette);
                 edit.update(pos, context, &mut edit_state);
                 **state = custom.palette;
+
+                if edit.confirm.icon.state.mouse_left.clicked {
+                    self.edit_palette = None;
+                }
             } else {
                 log::error!("Logic error ocurred: was editing a palette but it got removed");
                 self.edit_palette = None;
@@ -110,7 +114,7 @@ impl StatefulWidget for PaletteChooseWidget {
         }
 
         if let Some((i, palette)) = edit_palette {
-            self.edit_palette = Some(PaletteEditWidget::new(i));
+            self.edit_palette = Some(PaletteEditWidget::new(&context.context.assets, i));
             **state = palette;
         } else if let Some(i) = delete_palette {
             themes.0.remove(i);
@@ -137,6 +141,7 @@ impl StatefulWidget for PaletteChooseWidget {
 
 pub struct PaletteEditWidget {
     pub state: WidgetState,
+    pub confirm: IconButtonWidget,
     pub name: InputWidget,
     pub palette: Theme,
     pub palette_index: usize,
@@ -176,10 +181,11 @@ impl ColorEnc {
 }
 
 impl PaletteEditWidget {
-    pub fn new(palette_index: usize) -> Self {
+    pub fn new(assets: &Assets, palette_index: usize) -> Self {
         let palette = Theme::default();
         Self {
             state: WidgetState::new(),
+            confirm: IconButtonWidget::new_normal(assets.atlas.confirm()),
             name: InputWidget::new("Name"),
             palette,
             palette_index,
@@ -217,10 +223,22 @@ impl StatefulWidget for PaletteEditWidget {
         self.palette = **theme;
         self.state.update(position, context);
 
-        let mut main = position.extend_uniform(-context.pixel_size * 12.0);
+        let font_size = context.font_size * 0.9;
+
+        // Confirm icon
+        let confirm = position
+            .align_aabb(vec2(18.0, 18.0) * context.pixel_size, vec2(1.0, 1.0))
+            .translate(-vec2(2.0, 2.0) * context.pixel_size);
+        self.confirm.update(confirm, context);
+        // confirm action has to be handled externally
+
+        let mut main = position
+            .extend_uniform(-context.pixel_size * 12.0)
+            .extend_up(-context.pixel_size * 4.0);
 
         // Theme name
-        let name = main.cut_top(context.font_size);
+        let name = main.cut_top(font_size);
+        main.cut_top(font_size * 0.25);
         if !self.name.editing {
             self.name.sync(state_name, context);
         }
@@ -230,7 +248,8 @@ impl StatefulWidget for PaletteEditWidget {
         }
 
         // Palette
-        let pbox = main.cut_top(context.font_size);
+        let pbox = main.cut_top(font_size);
+        main.cut_top(font_size * 0.1);
         self.palette_box.update(pbox, context);
         let colors = [
             ThemeColor::Dark,
@@ -257,17 +276,20 @@ impl StatefulWidget for PaletteEditWidget {
         let mut color = orig_color;
 
         // Color hex code
-        let hex = main.cut_top(context.font_size);
+        let hex = main.cut_top(font_size);
         let hex_code = color.to_string();
         if !self.edit_hex.editing {
             self.edit_hex.sync(&hex_code, context);
         }
         self.edit_hex.update(hex, context);
-        if !self.edit_hex.editing
-            && hex_code != self.edit_hex.raw
-            && let Ok(parsed) = Rgba::<f32>::try_from(self.edit_hex.raw.as_str())
-        {
-            color = parsed;
+        if !self.edit_hex.editing && hex_code != self.edit_hex.raw {
+            let mut hex = self.edit_hex.raw.clone();
+            if !hex.starts_with("#") {
+                hex = "#".to_string() + &hex;
+            }
+            if let Ok(parsed) = Rgba::<f32>::try_from(hex.as_str()) {
+                color = parsed;
+            }
         }
 
         // Color components
@@ -294,7 +316,7 @@ impl StatefulWidget for PaletteEditWidget {
                 &mut self.edit_slider3,
             ];
             for (slider, (name, comp, scale)) in itertools::izip![sliders, components] {
-                let pos = main.cut_top(context.font_size);
+                let pos = main.cut_top(font_size);
                 let mut value = *comp * scale;
                 slider.text.text = name.into();
                 slider.update_value(pos, context, &mut value, 0.0..=scale);
@@ -318,6 +340,8 @@ impl StatefulWidget for PaletteEditWidget {
 
         // let color = main.align_aabb(main.square_shortside().size(), vec2(0.5, 0.0));
         // self.color_quad.update(color, context);
+
+        context.update_focus(self.state.hovered);
     }
 }
 
