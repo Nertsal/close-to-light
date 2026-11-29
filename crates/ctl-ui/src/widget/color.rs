@@ -144,6 +144,7 @@ pub struct PaletteEditWidget {
     pub palette_colors: Vec<(WidgetState, ThemeColor)>,
 
     pub selected_color: ThemeColor,
+    pub edit_color: ColorEnc,
     // pub mode: ColorMode,
     pub edit_hex: InputWidget,
     pub edit_slider1: SliderWidget,
@@ -152,17 +153,41 @@ pub struct PaletteEditWidget {
     // pub color_quad: WidgetState,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum ColorEnc {
+    Rgba(Rgba<f32>),
+    Hsla(Hsla<f32>),
+}
+
+impl ColorEnc {
+    pub fn as_rgba(&self) -> Rgba<f32> {
+        match *self {
+            ColorEnc::Rgba(rgba) => rgba,
+            ColorEnc::Hsla(hsla) => hsla.into(),
+        }
+    }
+
+    pub fn as_hsla(&self) -> Hsla<f32> {
+        match *self {
+            ColorEnc::Rgba(rgba) => rgba.into(),
+            ColorEnc::Hsla(hsla) => hsla,
+        }
+    }
+}
+
 impl PaletteEditWidget {
     pub fn new(palette_index: usize) -> Self {
+        let palette = Theme::default();
         Self {
             state: WidgetState::new(),
             name: InputWidget::new("Name"),
-            palette: Theme::default(),
+            palette,
             palette_index,
             palette_box: WidgetState::new(),
             palette_colors: vec![],
 
             selected_color: ThemeColor::Dark,
+            edit_color: ColorEnc::Rgba(palette.dark),
             edit_hex: InputWidget::new(""),
             edit_slider1: SliderWidget::new("Slider 1").with_precision(0),
             edit_slider2: SliderWidget::new("Slider 2").with_precision(0),
@@ -222,6 +247,8 @@ impl StatefulWidget for PaletteEditWidget {
             widget.update(pos, context);
             if widget.mouse_left.clicked {
                 self.selected_color = *color;
+                // reset color memory
+                self.edit_color = ColorEnc::Rgba(theme.get_color(self.selected_color));
             }
         }
 
@@ -246,7 +273,13 @@ impl StatefulWidget for PaletteEditWidget {
         // Color components
         // TODO: select mode
         {
-            let mut hsla = Hsla::<f32>::from(color);
+            let orig_hsla = if self.edit_color.as_rgba() == color {
+                // use the temporary color variable to maintain hue value
+                self.edit_color.as_hsla()
+            } else {
+                Hsla::<f32>::from(color)
+            };
+            let mut hsla = orig_hsla;
             if hsla.h < 0.0 {
                 hsla.h += 1.0;
             }
@@ -267,7 +300,10 @@ impl StatefulWidget for PaletteEditWidget {
                 slider.update_value(pos, context, &mut value, 0.0..=scale);
                 *comp = value / scale;
             }
-            color = Rgba::from(hsla);
+            if orig_hsla != hsla {
+                self.edit_color = ColorEnc::Hsla(hsla);
+                color = Rgba::from(hsla);
+            }
         }
 
         if orig_color != color {
