@@ -11,6 +11,7 @@ pub struct PaletteChooseWidget {
     pub palettes_builtin: Vec<PaletteWidget>,
     pub palettes_custom: Vec<PaletteWidget>,
     pub create_palette: ButtonWidget,
+    pub edit_palette: Option<PaletteEditWidget>,
 }
 
 impl PaletteChooseWidget {
@@ -21,6 +22,7 @@ impl PaletteChooseWidget {
             palettes_builtin: builtin,
             palettes_custom: vec![],
             create_palette: ButtonWidget::new("+"),
+            edit_palette: None,
         }
     }
 }
@@ -39,6 +41,30 @@ impl StatefulWidget for PaletteChooseWidget {
         (state, themes): &mut Self::State<'_>,
     ) {
         let mut main = position;
+
+        // edit palette
+        if let Some(edit) = &mut self.edit_palette {
+            if let Some(custom) = themes.0.get_mut(edit.palette_index) {
+                let size = PaletteEditWidget::desired_size(context);
+                let mut pos = position
+                    .align_aabb(size, vec2(0.0, 0.5))
+                    .translate(vec2(-size.x - context.layout_size * 2.0, 0.0));
+                let bounds = context.screen.extend_uniform(-context.font_size * 2.0);
+                if pos.max.y > bounds.max.y {
+                    pos = pos.translate(vec2(0.0, bounds.max.y - pos.max.y));
+                }
+                if pos.min.y < bounds.min.y {
+                    pos = pos.translate(vec2(0.0, bounds.min.y - pos.min.y));
+                }
+
+                let mut edit_state = (&mut custom.name, &mut custom.palette);
+                edit.update(pos, context, &mut edit_state);
+                **state = custom.palette;
+            } else {
+                log::error!("Logic error ocurred: was editing a palette but it got removed");
+                self.edit_palette = None;
+            }
+        }
 
         // sync custom palettes
         ctl_util::sync_len(&mut self.palettes_custom, themes.0.len(), |_| {
@@ -64,6 +90,7 @@ impl StatefulWidget for PaletteChooseWidget {
         let create = *rows.last().unwrap();
 
         let builtin_n = self.palettes_builtin.len();
+        let mut edit_palette = None;
         let mut delete_palette = None;
         for ((i, palette), pos) in
             itertools::chain![&mut self.palettes_builtin, &mut self.palettes_custom]
@@ -73,16 +100,21 @@ impl StatefulWidget for PaletteChooseWidget {
             let i = i.checked_sub(builtin_n);
             palette.update(pos, context, state);
             if palette.edit.icon.state.mouse_left.clicked {
-                // TODO
+                edit_palette = i.map(|i| (i, palette.palette));
             } else if palette.delete.icon.state.mouse_left.clicked {
                 delete_palette = i;
             } else if palette.state.mouse_left.clicked {
                 **state = palette.palette;
+                self.edit_palette = None;
             }
         }
 
-        if let Some(i) = delete_palette {
+        if let Some((i, palette)) = edit_palette {
+            self.edit_palette = Some(PaletteEditWidget::new(i));
+            **state = palette;
+        } else if let Some(i) = delete_palette {
             themes.0.remove(i);
+            self.edit_palette = None;
         }
 
         self.create_palette.update(
@@ -100,6 +132,156 @@ impl StatefulWidget for PaletteChooseWidget {
         let mut position = position;
         position.min.y = min_y;
         self.state.update(position, context);
+    }
+}
+
+pub struct PaletteEditWidget {
+    pub state: WidgetState,
+    pub name: InputWidget,
+    pub palette: Theme,
+    pub palette_index: usize,
+    pub palette_box: WidgetState,
+    pub palette_colors: Vec<(WidgetState, ThemeColor)>,
+
+    pub selected_color: ThemeColor,
+    // pub mode: ColorMode,
+    pub edit_hex: InputWidget,
+    pub edit_slider1: SliderWidget,
+    pub edit_slider2: SliderWidget,
+    pub edit_slider3: SliderWidget,
+    // pub color_quad: WidgetState,
+}
+
+impl PaletteEditWidget {
+    pub fn new(palette_index: usize) -> Self {
+        Self {
+            state: WidgetState::new(),
+            name: InputWidget::new("Name"),
+            palette: Theme::default(),
+            palette_index,
+            palette_box: WidgetState::new(),
+            palette_colors: vec![],
+
+            selected_color: ThemeColor::Dark,
+            edit_hex: InputWidget::new(""),
+            edit_slider1: SliderWidget::new("Slider 1").with_precision(0),
+            edit_slider2: SliderWidget::new("Slider 2").with_precision(0),
+            edit_slider3: SliderWidget::new("Slider 3").with_precision(0),
+            // color_quad: WidgetState::new(),
+        }
+    }
+
+    pub fn desired_size(context: &UiContext) -> vec2<f32> {
+        vec2(6.0, 8.0) * context.font_size
+    }
+}
+
+impl StatefulWidget for PaletteEditWidget {
+    type State<'a> = (&'a mut Name, &'a mut Theme);
+
+    fn state_mut(&mut self) -> &mut WidgetState {
+        &mut self.state
+    }
+
+    fn update(
+        &mut self,
+        position: Aabb2<f32>,
+        context: &mut UiContext,
+        (state_name, theme): &mut Self::State<'_>,
+    ) {
+        self.palette = **theme;
+        self.state.update(position, context);
+
+        let mut main = position.extend_uniform(-context.pixel_size * 12.0);
+
+        // Theme name
+        let name = main.cut_top(context.font_size);
+        if !self.name.editing {
+            self.name.sync(state_name, context);
+        }
+        self.name.update(name, context);
+        if !self.name.editing && ***state_name != self.name.raw {
+            **state_name = self.name.raw.clone().into();
+        }
+
+        // Palette
+        let pbox = main.cut_top(context.font_size);
+        self.palette_box.update(pbox, context);
+        let colors = [
+            ThemeColor::Dark,
+            ThemeColor::Light,
+            ThemeColor::Danger,
+            ThemeColor::Highlight,
+        ];
+        ctl_util::sync_len(&mut self.palette_colors, 4, |i| {
+            (WidgetState::new(), colors[i])
+        });
+        let poss = pbox.split_columns(4);
+        for ((widget, color), pos) in itertools::izip![&mut self.palette_colors, poss] {
+            let pos = pos.square_shortside();
+            widget.update(pos, context);
+            if widget.mouse_left.clicked {
+                self.selected_color = *color;
+            }
+        }
+
+        // Selected color
+        let orig_color = theme.get_color(self.selected_color);
+        let mut color = orig_color;
+
+        // Color hex code
+        let hex = main.cut_top(context.font_size);
+        let hex_code = color.to_string();
+        if !self.edit_hex.editing {
+            self.edit_hex.sync(&hex_code, context);
+        }
+        self.edit_hex.update(hex, context);
+        if !self.edit_hex.editing
+            && hex_code != self.edit_hex.raw
+            && let Ok(parsed) = Rgba::<f32>::try_from(self.edit_hex.raw.as_str())
+        {
+            color = parsed;
+        }
+
+        // Color components
+        // TODO: select mode
+        {
+            let mut hsla = Hsla::<f32>::from(color);
+            if hsla.h < 0.0 {
+                hsla.h += 1.0;
+            }
+            let components = [
+                ("Hue", &mut hsla.h, 360.0),
+                ("Saturation", &mut hsla.s, 100.0),
+                ("Light", &mut hsla.l, 100.0),
+            ];
+            let sliders = [
+                &mut self.edit_slider1,
+                &mut self.edit_slider2,
+                &mut self.edit_slider3,
+            ];
+            for (slider, (name, comp, scale)) in itertools::izip![sliders, components] {
+                let pos = main.cut_top(context.font_size);
+                let mut value = *comp * scale;
+                slider.text.text = name.into();
+                slider.update_value(pos, context, &mut value, 0.0..=scale);
+                *comp = value / scale;
+            }
+            color = Rgba::from(hsla);
+        }
+
+        if orig_color != color {
+            let tc = match self.selected_color {
+                ThemeColor::Dark => &mut theme.dark,
+                ThemeColor::Light => &mut theme.light,
+                ThemeColor::Danger => &mut theme.danger,
+                ThemeColor::Highlight => &mut theme.highlight,
+            };
+            *tc = color;
+        }
+
+        // let color = main.align_aabb(main.square_shortside().size(), vec2(0.5, 0.0));
+        // self.color_quad.update(color, context);
     }
 }
 
@@ -128,7 +310,6 @@ impl PaletteWidget {
     }
 
     pub fn custom(mut self) -> Self {
-        // TODO: rename
         self.edit.show();
         self.delete.show();
         self

@@ -82,6 +82,7 @@ impl StatefulWidget for OptionsButtonWidget {
         if self.button.state.hovered
             || self.options.state.hovered
             || self.options.state.mouse_left.pressed.is_some()
+            || self.options.palette.edit_palette.is_some()
         {
             self.open_time.change(context.delta_time);
             self.options.show();

@@ -667,9 +667,21 @@ impl geng::State for LevelMenu {
 
                 let mut scale: f32 = 1.0;
                 // NOTE: hardcoded relation to some widgets to hide when they're open
-                let hide_under = [&self.ui.options.options.state, &self.ui.practice.state];
+                let hide_under = [
+                    Some(&self.ui.options.options.state),
+                    Some(&self.ui.practice.state),
+                    self.ui
+                        .options
+                        .options
+                        .palette
+                        .edit_palette
+                        .as_ref()
+                        .map(|w| &w.state),
+                ];
                 for hide_under in hide_under {
-                    if hide_under.visible {
+                    if let Some(hide_under) = hide_under
+                        && hide_under.visible
+                    {
                         /// pixel margin to determine when the light should start hiding
                         /// as a neat little bug-turned-feature mhm
                         const MARGIN: f32 = 200.0;

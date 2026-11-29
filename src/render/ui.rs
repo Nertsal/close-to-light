@@ -1056,6 +1056,11 @@ impl UiRender {
             },
         );
 
+        // Edit palette
+        if let Some(edit) = &ui.options.palette.edit_palette {
+            self.draw_palette_edit(masked, edit, theme, framebuffer);
+        }
+
         // Preview effect
         let preview = if ui.options.graphics.telegraph_color.state.hovered {
             Some(ui.options.graphics.telegraph_color.state.position)
@@ -1086,6 +1091,46 @@ impl UiRender {
                 framebuffer,
             );
         }
+    }
+
+    fn draw_palette_edit(
+        &self,
+        masked: &mut MaskedRender,
+        edit: &PaletteEditWidget,
+        global_theme: Theme,
+        framebuffer: &mut ugli::Framebuffer,
+    ) {
+        let font_size = framebuffer.size().y as f32 * 0.04;
+        self.draw_window(
+            masked,
+            edit.state.position,
+            None,
+            font_size * 0.2,
+            global_theme,
+            framebuffer,
+            |framebuffer| {
+                self.draw_input_widget(&edit.name, global_theme, framebuffer);
+
+                // palette
+                for (widget, color) in &edit.palette_colors {
+                    let outline_color = if *color == edit.selected_color {
+                        edit.palette.highlight
+                    } else if widget.hovered {
+                        edit.palette.dark
+                    } else {
+                        edit.palette.light
+                    };
+                    let color = edit.palette.get_color(*color);
+                    self.fill_quad_width(widget.position, font_size * 0.1, color, framebuffer);
+                    self.draw_outline(widget.position, font_size * 0.1, outline_color, framebuffer);
+                }
+
+                self.draw_input_widget(&edit.edit_hex, global_theme, framebuffer);
+                self.draw_slider(&edit.edit_slider1, global_theme, framebuffer);
+                self.draw_slider(&edit.edit_slider2, global_theme, framebuffer);
+                self.draw_slider(&edit.edit_slider3, global_theme, framebuffer);
+            },
+        );
     }
 
     fn draw_palette_widget(
