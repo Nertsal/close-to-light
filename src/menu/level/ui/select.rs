@@ -118,7 +118,7 @@ impl LevelSelectUI {
             diffs_scroll: ScrollState::new(),
             diffs: Vec::new(),
 
-            no_diffs: TextWidget::new("Create a Difficulty in the editor"),
+            no_diffs: TextWidget::new("Create a Difficulty in the editor\n(right click to open)"),
             no_level_selected: TextWidget::new("Select a level\n<-"),
         }
     }
@@ -227,32 +227,12 @@ impl LevelSelectUI {
             );
         }
 
-        if let Some((hovered, message)) = tooltip {
-            self.tooltip.show();
-            let size = vec2(2.0, 0.75) * context.font_size;
-            let mut position = Aabb2::point(
-                vec2(hovered.center().x, hovered.max.y)
-                    + vec2(0.0, 0.25) * context.layout_size
-                    + vec2(0.0, size.y / 2.0),
-            )
-            .extend_symmetric(size / 2.0);
-
-            let offset = context.screen.min.x + context.layout_size * 0.25 - position.min.x;
-            if offset > 0.0 {
-                position = position.translate(vec2(offset, 0.0));
-            }
-
-            self.tooltip.update(position, &context.scale_font(0.5));
-            self.tooltip.text = message.into();
-        } else {
-            self.tooltip.hide();
-        }
-
         let mut main = main.extend_uniform(-context.font_size * 0.5);
         main.cut_top(context.layout_size * 1.5);
         let bar = main.cut_top(context.font_size * 1.2);
         main.cut_top(context.layout_size * 0.5);
 
+        // Tab buttons
         let light_size = context.font_size;
         self.tabs(bar.extend_symmetric(-vec2(light_size, 0.0)), context);
 
@@ -278,11 +258,34 @@ impl LevelSelectUI {
         self.light_diff.pos_x = light_diffs.center().x;
         self.light_diff.radius = light_diffs.width() * 0.4;
 
+        // Levels and diffs
         let mut action = None;
-        let act = self.layout_levels(levels, state, context);
+        let act = self.layout_levels(levels, state, context, &mut tooltip);
         action = action.or(act);
-        let act = self.layout_diffs(diffs, state, context);
+        let act = self.layout_diffs(diffs, state, context, &mut tooltip);
         action = action.or(act);
+
+        // tooltip
+        if let Some((hovered, message)) = tooltip {
+            self.tooltip.show();
+            let size = vec2(2.0, 0.75) * context.font_size;
+            let mut position = Aabb2::point(
+                vec2(hovered.center().x, hovered.max.y)
+                    + vec2(0.0, 0.25) * context.layout_size
+                    + vec2(0.0, size.y / 2.0),
+            )
+            .extend_symmetric(size / 2.0);
+
+            let offset = context.screen.min.x + context.layout_size * 0.25 - position.min.x;
+            if offset > 0.0 {
+                position = position.translate(vec2(offset, 0.0));
+            }
+
+            self.tooltip.update(position, &context.scale_font(0.5));
+            self.tooltip.text = message.into();
+        } else {
+            self.tooltip.hide();
+        }
 
         match state.switch_level {
             None => self.light_level.light_y.target = bar.center().y,
@@ -332,6 +335,7 @@ impl LevelSelectUI {
         main: Aabb2<f32>,
         state: &mut MenuState,
         context: &mut UiContext,
+        tooltip: &mut Option<(Aabb2<f32>, &'static str)>,
     ) -> Option<LevelSelectAction> {
         self.levels_area.update(main, context);
         self.levels_scroll.drag(context, &self.levels_area);
@@ -399,6 +403,11 @@ impl LevelSelectUI {
                 state.select_level(widget.index);
                 self.light_level.light_y.target = pos.center().y;
             }
+            if widget.local.state.hovered {
+                *tooltip = Some((widget.local.state.position, "local"));
+            } else if widget.edited.state.hovered {
+                *tooltip = Some((widget.edited.state.position, "modified"));
+            }
             // if widget.state.hovered {
             //     self.light_level.telegraph_y.change_target(pos.center().y);
             // }
@@ -418,6 +427,7 @@ impl LevelSelectUI {
         main: Aabb2<f32>,
         state: &mut MenuState,
         context: &mut UiContext,
+        tooltip: &mut Option<(Aabb2<f32>, &'static str)>,
     ) -> Option<LevelSelectAction> {
         self.diffs_area.update(main, context);
         self.diffs_scroll.drag(context, &self.diffs_area);
@@ -513,7 +523,7 @@ impl LevelSelectUI {
 
         if self.diffs.is_empty() {
             self.no_diffs.show();
-            let size = vec2(main.width().min(6.0), 1.2) * context.font_size;
+            let size = vec2(main.width().min(8.0), 2.4) * context.font_size;
             let pos = main
                 .align_aabb(size, vec2(0.5, 1.0))
                 .translate(vec2(0.0, -1.0) * context.font_size);
@@ -539,6 +549,11 @@ impl LevelSelectUI {
             if widget.state.mouse_left.clicked {
                 state.select_difficulty(widget.index);
                 self.light_diff.light_y.target = pos.center().y;
+            }
+            if widget.local.state.hovered {
+                *tooltip = Some((widget.local.state.position, "local"));
+            } else if widget.edited.state.hovered {
+                *tooltip = Some((widget.edited.state.position, "modified"));
             }
             // if widget.state.hovered {
             //     self.light_diff.telegraph_y.change_target(pos.center().y);
