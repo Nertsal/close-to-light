@@ -1109,6 +1109,8 @@ impl UiRender {
             global_theme,
             framebuffer,
             |framebuffer| {
+                self.draw_icon_button(&edit.paste, global_theme, framebuffer);
+                self.draw_icon_button(&edit.copy, global_theme, framebuffer);
                 self.draw_icon_button(&edit.confirm, global_theme, framebuffer);
                 self.draw_input_widget(&edit.name, global_theme, framebuffer);
 

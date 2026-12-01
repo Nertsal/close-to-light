@@ -3,6 +3,7 @@ use super::*;
 use crate::layout::AreaOps;
 
 use ctl_assets::{Assets, CustomTheme, CustomThemes, Theme, ThemeColor};
+use ctl_context::ClipboardItem;
 use ctl_core::types::Name;
 
 pub struct PaletteChooseWidget {
@@ -114,7 +115,7 @@ impl StatefulWidget for PaletteChooseWidget {
         }
 
         if let Some((i, palette)) = edit_palette {
-            self.edit_palette = Some(PaletteEditWidget::new(&context.context.assets, i));
+            self.edit_palette = Some(PaletteEditWidget::new(&context.context.assets, i, palette));
             **state = palette;
         } else if let Some(i) = delete_palette {
             themes.0.remove(i);
@@ -141,7 +142,11 @@ impl StatefulWidget for PaletteChooseWidget {
 
 pub struct PaletteEditWidget {
     pub state: WidgetState,
+
+    pub paste: IconButtonWidget,
+    pub copy: IconButtonWidget,
     pub confirm: IconButtonWidget,
+
     pub name: InputWidget,
     pub palette: Theme,
     pub palette_index: usize,
@@ -182,11 +187,14 @@ impl ColorEnc {
 }
 
 impl PaletteEditWidget {
-    pub fn new(assets: &Assets, palette_index: usize) -> Self {
-        let palette = Theme::default();
+    pub fn new(assets: &Assets, palette_index: usize, palette: Theme) -> Self {
         Self {
             state: WidgetState::new(),
+
+            paste: IconButtonWidget::new_normal(assets.atlas.paste()),
+            copy: IconButtonWidget::new_normal(assets.atlas.copy()),
             confirm: IconButtonWidget::new_normal(assets.atlas.confirm()),
+
             name: InputWidget::new("Name"),
             palette,
             palette_index,
@@ -227,16 +235,43 @@ impl StatefulWidget for PaletteEditWidget {
 
         let font_size = context.font_size * 0.9;
 
+        let icon_size = vec2(18.0, 18.0) * context.pixel_size;
+        let mut icon_bar = position
+            .clone()
+            .cut_top(icon_size.y + 2.0 * context.pixel_size)
+            .extend_symmetric(-vec2(2.0, 0.0) * context.pixel_size);
+        icon_bar.cut_top(2.0 * context.pixel_size);
+
+        // Paste icon
+        let paste = icon_bar.cut_left(icon_size.x);
+        self.paste.update(paste, context);
         // Confirm icon
-        let confirm = position
-            .align_aabb(vec2(18.0, 18.0) * context.pixel_size, vec2(1.0, 1.0))
-            .translate(-vec2(2.0, 2.0) * context.pixel_size);
-        self.confirm.update(confirm, context);
-        // confirm action has to be handled externally
+        let confirm = icon_bar.cut_right(icon_size.x);
+        icon_bar.cut_right(2.0 * context.pixel_size);
+        self.confirm.update(confirm, context); // confirm action has to be handled externally
+        // Copy icon
+        let copy = icon_bar.cut_right(icon_size.x);
+        self.copy.update(copy, context);
+
+        if self.copy.icon.state.mouse_left.clicked {
+            context
+                .context
+                .clipboard
+                .set(ClipboardItem::CustomTheme(CustomTheme {
+                    name: Arc::clone(state_name),
+                    palette: **theme,
+                }));
+        }
+        if self.paste.icon.state.mouse_left.clicked
+            && let Some(ClipboardItem::CustomTheme(clip)) = context.context.clipboard.get()
+        {
+            **state_name = clip.name;
+            **theme = clip.palette;
+        }
 
         let mut main = position
             .extend_uniform(-context.pixel_size * 12.0)
-            .extend_up(-context.pixel_size * 4.0);
+            .extend_up(-context.pixel_size * 10.0);
 
         // Theme name
         let name = main.cut_top(font_size);

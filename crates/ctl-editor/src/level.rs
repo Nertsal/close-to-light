@@ -21,7 +21,7 @@ pub struct LevelEditor {
     pub timeline_light_hover: Option<LightId>,
 
     pub history: History,
-    pub clipboard: Clipboard,
+    pub clipboard: EditorClipboard,
     pub selection: Selection,
 
     /// At what rotation the objects should be placed.
@@ -403,7 +403,7 @@ impl LevelEditor {
             timeline_light_hover: None,
 
             history: History::new(&level.level.data),
-            clipboard: Clipboard::new(),
+            clipboard: EditorClipboard::new(),
             selection: Selection::new(),
 
             place_rotation: Angle::ZERO,
@@ -571,7 +571,7 @@ impl LevelEditor {
         };
 
         match item {
-            ClipboardItem::Events {
+            EditorClipboardItem::Events {
                 time,
                 events,
                 timing,

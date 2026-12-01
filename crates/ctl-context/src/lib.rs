@@ -1,9 +1,10 @@
+mod clipboard;
 #[cfg(not(target_arch = "wasm32"))]
 mod discord;
 mod music;
 mod sfx;
 
-pub use self::{music::*, sfx::*};
+pub use self::{clipboard::*, music::*, sfx::*};
 
 use std::{cell::RefCell, rc::Rc};
 
@@ -33,6 +34,7 @@ pub struct Context {
     pub sfx: Rc<SfxManager>,
     pub local: Rc<LevelCache>,
     pub achievements: Achievements,
+    pub clipboard: Clipboard,
     options: Rc<RefCell<Options>>,
     custom_themes: Rc<RefCell<CustomThemes>>,
     /// Stack of status, that partially mimicks state transitions.
@@ -64,6 +66,7 @@ impl Context {
             sfx: Rc::new(SfxManager::new(geng.clone(), options.clone())),
             local: Rc::new(LevelCache::load(client, fs, geng).await?),
             achievements: Achievements::new(),
+            clipboard: Clipboard::new(),
             options,
             custom_themes,
             status: Rc::new(RefCell::new(Vec::new())),

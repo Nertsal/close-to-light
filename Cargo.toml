@@ -60,6 +60,7 @@ rfd = "0.18.0"
 webbrowser = "1.0.1"
 directories = "5.0.1"
 notify = "9.0.0"
+arboard = "3.7.0"
 
 # Derive
 darling = "0.20"

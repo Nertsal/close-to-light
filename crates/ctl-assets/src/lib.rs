@@ -140,6 +140,8 @@ ctl_derive::texture_atlas!(pub SpritesAtlas {
     value_knob,
     dropdown,
     pin,
+    copy,
+    paste,
 
     volume_mute,
 

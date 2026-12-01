@@ -370,7 +370,7 @@ impl LayoutHelper<'_> {
 
     /// Copy/paste buffer
     fn layout_copy_buffer(&self, _ui: &mut EditorEditUi, pos: Aabb2<f32>, context: &UiContext) {
-        if let Some(ClipboardItem::Events { events, timing, .. }) =
+        if let Some(EditorClipboardItem::Events { events, timing, .. }) =
             self.level_editor.clipboard.get()
         {
             let mut count_lights = 0;

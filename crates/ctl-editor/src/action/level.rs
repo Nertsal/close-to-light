@@ -242,7 +242,7 @@ impl LevelEditor {
                                 Some(to_clipboard!(event))
                             })
                             .collect();
-                        self.clipboard.copy(ClipboardItem::Events {
+                        self.clipboard.copy(EditorClipboardItem::Events {
                             time: self.current_time.target,
                             events: lights,
                             timing: vec![],
@@ -273,7 +273,7 @@ impl LevelEditor {
                                 ),
                             }
                         }
-                        self.clipboard.copy(ClipboardItem::Events {
+                        self.clipboard.copy(EditorClipboardItem::Events {
                             time: self.current_time.target,
                             events,
                             timing,
