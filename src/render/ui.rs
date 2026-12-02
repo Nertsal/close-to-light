@@ -235,11 +235,14 @@ impl UiRender {
     pub fn draw_icon_button(
         &self,
         icon: &IconButtonWidget,
-        theme: Theme,
+        mut theme: Theme,
         framebuffer: &mut ugli::Framebuffer,
     ) {
         if !icon.icon.state.visible {
             return;
+        }
+        if icon.icon.state.mouse_left.pressed.is_some() {
+            std::mem::swap(&mut theme.light, &mut theme.highlight);
         }
         self.draw_icon(&icon.icon, theme, framebuffer);
     }
@@ -414,7 +417,14 @@ impl UiRender {
 
         self.draw_text_colored(&widget.name, color, framebuffer);
         self.draw_text_colored(&widget.text, color, framebuffer);
-        if widget.editing {
+        let underline_color = if widget.editing {
+            Some(theme.highlight)
+        } else if widget.state.hovered {
+            Some(theme.light)
+        } else {
+            None
+        };
+        if let Some(color) = underline_color {
             let pos = widget.text.state.position;
             let underline = Aabb2::point(pos.center() - vec2(0.0, font_size * 0.5))
                 .extend_symmetric(vec2(pos.width(), font_size * 0.1) / 2.0);
@@ -422,7 +432,7 @@ impl UiRender {
                 framebuffer,
                 &geng::PixelPerfectCamera,
                 underline,
-                theme.highlight,
+                color,
             );
         }
     }
@@ -1128,6 +1138,7 @@ impl UiRender {
                     self.draw_outline(widget.position, font_size * 0.1, outline_color, framebuffer);
                 }
 
+                self.draw_icon_button(&edit.paste_hex, global_theme, framebuffer);
                 self.draw_input_widget(&edit.edit_hex, global_theme, framebuffer);
                 self.draw_slider(&edit.edit_slider1, global_theme, framebuffer);
                 self.draw_slider(&edit.edit_slider2, global_theme, framebuffer);
@@ -1172,6 +1183,23 @@ impl UiRender {
                 self.draw_outline(point, font_size * 0.1, global_theme.highlight, framebuffer);
             },
         );
+
+        // tooltip
+        if edit.tooltip.state.visible {
+            self.fill_quad_width(
+                edit.tooltip.state.position,
+                font_size * 0.1,
+                global_theme.dark,
+                framebuffer,
+            );
+            self.draw_text(&edit.tooltip, framebuffer);
+            self.draw_outline(
+                edit.tooltip.state.position,
+                font_size * 0.1,
+                global_theme.light,
+                framebuffer,
+            );
+        }
     }
 
     fn draw_palette_widget(

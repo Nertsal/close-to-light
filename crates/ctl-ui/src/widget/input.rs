@@ -23,6 +23,7 @@ pub enum InputFormat {
     Integer { signed: bool },
     Float { precision: usize },
     Ratio,
+    ColorHexCode,
 }
 
 impl InputFormat {
@@ -73,6 +74,13 @@ impl InputFormat {
                     return s;
                 }
                 fix_num(s)
+            }
+            InputFormat::ColorHexCode => {
+                let s = s
+                    .trim_start_matches('#')
+                    .replace(|c: char| !c.is_ascii_hexdigit(), "");
+                let l = s.len().min(6);
+                "#".to_string() + &s[..l]
             }
         }
     }

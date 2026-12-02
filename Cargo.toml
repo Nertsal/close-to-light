@@ -135,6 +135,7 @@ base64.workspace = true
 async-compat.workspace = true
 cbor4ii.workspace = true
 rfd.workspace = true
+arboard = { workspace = true, features = ["wayland-data-control"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { version = "1.36.0", features = ["macros", "rt-multi-thread"] }

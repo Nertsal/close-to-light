@@ -17,6 +17,14 @@ pub fn sync_len<T>(arr: &mut Vec<T>, target: usize, f: impl FnMut(usize) -> T) {
     debug_assert_eq!(arr.len(), target);
 }
 
+pub fn parse_hexcode(hex: impl Into<String>) -> anyhow::Result<Rgba<f32>> {
+    let mut hex = hex.into();
+    if !hex.starts_with("#") {
+        hex = "#".to_string() + &hex;
+    }
+    Rgba::<f32>::try_from(hex.as_str())
+}
+
 pub fn smoothstep<T: Float>(t: T) -> T {
     T::from_f32(3.0) * t * t - T::from_f32(2.0) * t * t * t
 }

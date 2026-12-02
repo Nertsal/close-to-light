@@ -9,6 +9,7 @@ pub struct Clipboard {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ClipboardItem {
+    Raw(String),
     CustomTheme(CustomTheme),
 }
 
@@ -18,6 +19,7 @@ impl Display for ClipboardItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", VERSION)?;
         match self {
+            ClipboardItem::Raw(text) => write!(f, "{}", text),
             ClipboardItem::CustomTheme(theme) => {
                 write!(f, "T")?;
                 write!(f, "{}", theme.name)?;
@@ -122,7 +124,9 @@ impl Clipboard {
         let clipboard = self.inner.as_ref()?;
         let mut clipboard = clipboard.borrow_mut();
         let text = clipboard.get_text().ok()?;
-        let item = text.parse::<ClipboardItem>().ok()?;
+        let item = text
+            .parse::<ClipboardItem>()
+            .unwrap_or(ClipboardItem::Raw(text));
         log::debug!("Retrieved from clipboard: {:?}", item);
         Some(item)
     }

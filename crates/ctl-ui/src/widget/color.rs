@@ -142,6 +142,7 @@ impl StatefulWidget for PaletteChooseWidget {
 
 pub struct PaletteEditWidget {
     pub state: WidgetState,
+    pub tooltip: TextWidget,
 
     pub paste: IconButtonWidget,
     pub copy: IconButtonWidget,
@@ -156,6 +157,7 @@ pub struct PaletteEditWidget {
     pub selected_color: ThemeColor,
     pub edit_color: ColorEnc,
     // pub mode: ColorMode,
+    pub paste_hex: IconButtonWidget,
     pub edit_hex: InputWidget,
     pub edit_slider1: SliderWidget,
     pub edit_slider2: SliderWidget,
@@ -190,6 +192,7 @@ impl PaletteEditWidget {
     pub fn new(assets: &Assets, palette_index: usize, palette: Theme) -> Self {
         Self {
             state: WidgetState::new(),
+            tooltip: TextWidget::new("<tooltip>"),
 
             paste: IconButtonWidget::new_normal(assets.atlas.paste()),
             copy: IconButtonWidget::new_normal(assets.atlas.copy()),
@@ -203,6 +206,7 @@ impl PaletteEditWidget {
 
             selected_color: ThemeColor::Dark,
             edit_color: ColorEnc::Rgba(palette.dark),
+            paste_hex: IconButtonWidget::new_normal(assets.atlas.paste()),
             edit_hex: InputWidget::new(""),
             edit_slider1: SliderWidget::new("Slider 1").with_precision(0),
             edit_slider2: SliderWidget::new("Slider 2").with_precision(0),
@@ -233,6 +237,8 @@ impl StatefulWidget for PaletteEditWidget {
         self.palette = **theme;
         self.state.update(position, context);
 
+        let mut tooltip = None;
+
         let font_size = context.font_size * 0.9;
 
         let icon_size = vec2(18.0, 18.0) * context.pixel_size;
@@ -245,6 +251,9 @@ impl StatefulWidget for PaletteEditWidget {
         // Paste icon
         let paste = icon_bar.cut_left(icon_size.x);
         self.paste.update(paste, context);
+        if self.paste.icon.state.hovered {
+            tooltip = Some((self.paste.icon.state.position, "paste"));
+        }
         // Confirm icon
         let confirm = icon_bar.cut_right(icon_size.x);
         icon_bar.cut_right(2.0 * context.pixel_size);
@@ -252,6 +261,9 @@ impl StatefulWidget for PaletteEditWidget {
         // Copy icon
         let copy = icon_bar.cut_right(icon_size.x);
         self.copy.update(copy, context);
+        if self.copy.icon.state.hovered {
+            tooltip = Some((self.copy.icon.state.position, "copy"));
+        }
 
         if self.copy.icon.state.mouse_left.clicked {
             context
@@ -312,21 +324,30 @@ impl StatefulWidget for PaletteEditWidget {
         let orig_color = theme.get_color(self.selected_color);
         let mut color = orig_color;
 
+        let mut hex = main.cut_top(font_size);
+        // Paste hex icon
+        let hex_paste = hex.cut_left(icon_size.x);
+        self.paste_hex.update(hex_paste, context);
+        if self.paste_hex.icon.state.hovered {
+            tooltip = Some((self.paste_hex.icon.state.position, "paste"));
+        }
+        if self.paste_hex.icon.state.mouse_left.clicked
+            && let Some(ClipboardItem::Raw(text)) = context.context.clipboard.get()
+            && let Ok(parsed) = ctl_util::parse_hexcode(&text)
+        {
+            color = parsed;
+        }
         // Color hex code
-        let hex = main.cut_top(font_size);
         let hex_code = color.to_string();
         if !self.edit_hex.editing {
             self.edit_hex.sync(&hex_code, context);
         }
         self.edit_hex.update(hex, context);
-        if !self.edit_hex.editing && hex_code != self.edit_hex.raw {
-            let mut hex = self.edit_hex.raw.clone();
-            if !hex.starts_with("#") {
-                hex = "#".to_string() + &hex;
-            }
-            if let Ok(parsed) = Rgba::<f32>::try_from(hex.as_str()) {
-                color = parsed;
-            }
+        if !self.edit_hex.editing
+            && hex_code != self.edit_hex.raw
+            && let Ok(parsed) = ctl_util::parse_hexcode(&self.edit_hex.raw)
+        {
+            color = parsed
         }
 
         // relative position of the edit_color on the color quad
@@ -397,6 +418,23 @@ impl StatefulWidget for PaletteEditWidget {
             .extend_uniform(-context.pixel_size * 8.0);
         self.color_quad.update(color, context);
         self.color_quad_point = color.align_pos(quad_point);
+
+        // tooltip
+        if let Some((hovered, message)) = tooltip {
+            self.tooltip.show();
+            let size = vec2(1.5, 0.75) * context.font_size;
+            let position = Aabb2::point(
+                vec2(hovered.center().x, hovered.max.y)
+                    + vec2(0.0, 0.25) * context.layout_size
+                    + vec2(0.0, size.y / 2.0),
+            )
+            .extend_symmetric(size / 2.0);
+
+            self.tooltip.update(position, &context.scale_font(0.5));
+            self.tooltip.text = message.into();
+        } else {
+            self.tooltip.hide();
+        }
 
         context.update_focus(self.state.hovered);
     }
