@@ -7,6 +7,13 @@ use ctl_local::{Leaderboard, LeaderboardStatus, LoadedBoard, SavedScore};
 use ctl_render_core::SubTexture;
 use ctl_ui::util::ScrollState;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScoreId {
+    LocalBest,
+    Local(usize),
+    Global(usize),
+}
+
 pub struct LeaderboardWidget {
     pub state: WidgetState,
     pub assets: Rc<Assets>,
@@ -77,6 +84,8 @@ impl BadgeWidget {
 }
 
 pub struct LeaderboardEntryWidget {
+    pub id: ScoreId,
+    pub saved_score: SavedScore,
     pub state: WidgetState,
     pub rank: TextWidget,
     pub player: TextWidget,
@@ -92,7 +101,7 @@ pub struct LeaderboardEntryWidget {
 impl LeaderboardWidget {
     pub fn new(assets: &Rc<Assets>, show_title: bool, online: bool) -> Self {
         Self {
-            state: WidgetState::new().with_sfx(WidgetSfxConfig::hover()),
+            state: WidgetState::new().with_sfx(WidgetSfxConfig::hover_left()),
             assets: assets.clone(),
             window: UiWindow::new((), 0.3).reload_skip(),
             pin: ToggleButtonWidget::new_deselectable("").with_icon(assets.atlas.pin()),
@@ -116,21 +125,7 @@ impl LeaderboardWidget {
             rows_state: WidgetState::new(),
             rows: Vec::new(),
             separator_highscore: WidgetState::new(),
-            highscore: LeaderboardEntryWidget::new(
-                assets,
-                &MusicInfo::default(),
-                &LevelInfo::default(),
-                "",
-                SavedScore {
-                    user: UserInfo {
-                        id: 0,
-                        name: "player".into(),
-                    },
-                    score: 0,
-                    meta: ctl_core::score::ScoreMeta::default(),
-                },
-                false,
-            ),
+            highscore: LeaderboardEntryWidget::new(assets, ""),
         }
     }
 
@@ -153,7 +148,6 @@ impl LeaderboardWidget {
         );
         // let player_name = board.local_high.as_ref().map_or("", |entry| &entry.player);
 
-        self.rows.clear();
         self.load_scores(&leaderboard.get_loaded(), user);
         self.status.text = "".into();
         let global = self.tab == LeaderboardTab::Global;
@@ -192,49 +186,56 @@ impl LeaderboardWidget {
             LeaderboardTab::Global => &board.filtered,
             LeaderboardTab::Local => &board.local,
         };
-        self.rows = scores
-            .iter()
-            .enumerate()
-            .map(|(rank, entry)| {
-                let score = SavedScore {
-                    user: entry.user.clone(),
-                    score: entry.score.score(),
-                    meta: entry.score.clone(),
-                };
-                LeaderboardEntryWidget::new(
-                    &self.assets,
-                    &board.music,
-                    &board.level,
-                    (rank + 1).to_string(),
-                    score,
-                    entry.user.id == user.id,
-                )
-            })
-            .collect();
+
+        ctl_util::sync_len(&mut self.rows, scores.len(), |i| {
+            LeaderboardEntryWidget::new(&self.assets, (i + 1).to_string())
+        });
+        for (widget, entry) in itertools::izip![&mut self.rows, scores] {
+            let score = SavedScore {
+                user: entry.user.clone(),
+                score: entry.score.score(),
+                meta: entry.score.clone(),
+            };
+            widget.update_state(
+                &self.assets,
+                &board.music,
+                &board.level,
+                score,
+                entry.user.id == user.id,
+            )
+        }
         match &board.local_high {
             None => self.highscore.hide(),
             Some(score) => {
-                self.highscore = LeaderboardEntryWidget::new(
+                self.highscore.update_state(
                     &self.assets,
                     &board.music,
                     &board.level,
-                    board
-                        .my_position
-                        .map_or("??".into(), |rank| format!("{}", rank + 1)),
                     score.clone(),
                     false,
                 );
+                self.highscore.rank.text = board
+                    .my_position
+                    .map_or("??".into(), |rank| format!("{}", rank + 1))
+                    .into();
             }
         }
     }
 }
 
-impl WidgetOld for LeaderboardWidget {
+impl StatefulWidget for LeaderboardWidget {
+    type State<'a> = Option<(ScoreId, SavedScore)>;
+
     fn state_mut(&mut self) -> &mut WidgetState {
         &mut self.state
     }
 
-    fn update(&mut self, position: Aabb2<f32>, context: &mut UiContext) {
+    fn update(
+        &mut self,
+        position: Aabb2<f32>,
+        context: &mut UiContext,
+        detailed_score: &mut Self::State<'_>,
+    ) {
         self.state.update(position, context);
         if self.pin.selected {
             // Nullifying a request will prevent the window from getting closed.
@@ -324,8 +325,16 @@ impl WidgetOld for LeaderboardWidget {
         let rows = row.stack(vec2(0.0, -row.height()), self.rows.len());
         let height =
             rows.first().map_or(0.0, |row| row.max.y) - rows.last().map_or(0.0, |row| row.min.y);
-        for (row, position) in self.rows.iter_mut().zip(rows) {
+        for (i, (row, position)) in itertools::izip![&mut self.rows, rows].enumerate() {
+            let id = match self.tab {
+                LeaderboardTab::Global => ScoreId::Global(i),
+                LeaderboardTab::Local => ScoreId::Local(i),
+            };
+            row.id = id;
             row.update(position, context);
+            if row.state.mouse_left.clicked {
+                *detailed_score = Some((id, row.saved_score.clone()));
+            }
         }
 
         self.scroll
@@ -334,20 +343,36 @@ impl WidgetOld for LeaderboardWidget {
 }
 
 impl LeaderboardEntryWidget {
-    pub fn new(
-        assets: &Rc<Assets>,
-        music: &MusicInfo,
-        level: &LevelInfo,
-        rank: impl Into<Name>,
-        score: SavedScore,
-        highlight: bool,
-    ) -> Self {
+    pub fn new(assets: &Rc<Assets>, rank: impl Into<Name>) -> Self {
         let rank = rank.into();
         let mut rank = TextWidget::new(format!("{rank}."));
         rank.align(vec2(1.0, 0.0));
 
-        let mut player = TextWidget::new(score.user.name.clone());
-        player.align(vec2(0.0, 0.0));
+        Self {
+            id: ScoreId::LocalBest,
+            state: WidgetState::new(),
+            rank,
+            player: TextWidget::new("player").aligned(vec2(0.0, 0.0)),
+            badges: Vec::new(),
+            saved_score: SavedScore::default(),
+            score: TextWidget::new("000000").aligned(vec2(1.0, 0.0)),
+            accuracy: TextWidget::new("rhythm: 00%").aligned(vec2(1.0, 1.0)),
+            highlight: false,
+            score_grade: ScoreGrade::F,
+            grade: IconWidget::new(assets.get_grade(ScoreGrade::F)),
+            modifiers: Vec::new(),
+        }
+    }
+
+    pub fn update_state(
+        &mut self,
+        assets: &Rc<Assets>,
+        music: &MusicInfo,
+        level: &LevelInfo,
+        score: SavedScore,
+        highlight: bool,
+    ) {
+        self.player.text = score.user.name.clone();
 
         let mut badges = Vec::new();
         let player_id = score.user.id;
@@ -376,28 +401,21 @@ impl LeaderboardEntryWidget {
             .filter_map(|modifier| Some(IconWidget::new(assets.get_modifier(modifier)?)))
             .collect();
 
-        let score_grade = score.meta.score.calculate_grade(score.meta.completion);
-        let grade = IconWidget::new(assets.get_grade(score_grade));
+        self.score_grade = score.meta.score.calculate_grade(score.meta.completion);
+        self.grade = IconWidget::new(assets.get_grade(self.score_grade));
 
-        let accuracy = TextWidget::new(format!(
+        self.accuracy.text = format!(
             "rhythm: {}%",
             (score.meta.score.calculated.accuracy.as_f32() * 100.0).floor() as i32,
-        ))
-        .aligned(vec2(1.0, 1.0));
-        let score = TextWidget::new(format!("{}", score.score)).aligned(vec2(1.0, 0.0));
+        )
+        .into();
+        self.score.text = format!("{}", score.score).into();
 
-        Self {
-            state: WidgetState::new(),
-            rank,
-            player,
-            badges,
-            score,
-            accuracy,
-            highlight,
-            score_grade,
-            grade,
-            modifiers,
-        }
+        self.badges = badges;
+        self.modifiers = modifiers;
+
+        self.saved_score = score;
+        self.highlight = highlight;
     }
 }
 

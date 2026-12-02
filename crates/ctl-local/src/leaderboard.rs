@@ -62,6 +62,19 @@ pub struct SavedScore {
     pub meta: ScoreMeta,
 }
 
+impl Default for SavedScore {
+    fn default() -> Self {
+        Self {
+            user: UserInfo {
+                id: 0,
+                name: "player".into(),
+            },
+            score: 0,
+            meta: ctl_core::score::ScoreMeta::default(),
+        }
+    }
+}
+
 pub struct LoadedBoard {
     pub all_highscores: HashMap<LocalLevelId, SavedScore>,
     pub music: MusicInfo,
@@ -170,6 +183,19 @@ impl LeaderboardImpl {
         self.client
             .as_ref()
             .is_some_and(|client| client.is_online())
+    }
+
+    pub fn user(&self) -> UserInfo {
+        self.user.as_ref().map_or(
+            UserInfo {
+                id: 0,
+                name: "you".into(),
+            },
+            |user| UserInfo {
+                id: user.id,
+                name: user.name.clone(),
+            },
+        )
     }
 
     #[cfg(feature = "online")]
@@ -483,16 +509,7 @@ impl LeaderboardImpl {
     ) {
         log::debug!("Reloading leaderboard for level {}", level.hash);
         let score = score.map(|score| SavedScore {
-            user: self.user.as_ref().map_or(
-                UserInfo {
-                    id: 0,
-                    name: "you".into(),
-                },
-                |user| UserInfo {
-                    id: user.id,
-                    name: user.name.clone(),
-                },
-            ),
+            user: self.user(),
             score,
             meta: meta.clone(),
         });

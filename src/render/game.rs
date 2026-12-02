@@ -541,6 +541,7 @@ impl GameRender {
                     framebuffer,
                     |framebuffer| {
                         self.ui.draw_leaderboard(
+                            None, // TODO
                             &ui.leaderboard,
                             theme,
                             self.font_size * 0.1,

@@ -65,6 +65,8 @@ impl MenuRender {
         self.ui.draw_icon(&ui.options.volume, theme, framebuffer);
 
         self.draw_leaderboard(ui, state, framebuffer);
+        self.ui
+            .draw_score(&ui.detailed_score, theme, self.font_size * 0.1, framebuffer);
         self.draw_modifiers(ui, state, framebuffer);
 
         if ui.options.open_time.is_above_min() {
@@ -756,6 +758,7 @@ impl MenuRender {
             framebuffer,
             |framebuffer| {
                 self.ui.draw_leaderboard(
+                    ui.detailed_score.id,
                     &ui.leaderboard,
                     theme,
                     self.font_size * 0.1,

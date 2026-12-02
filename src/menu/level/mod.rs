@@ -237,6 +237,34 @@ impl MenuState {
             self.context.local.load_group(path, true);
         }
     }
+
+    fn get_active_level(&self) -> Option<(PlayGroup, usize, LevelFull)> {
+        let local = self.context.local.inner.borrow();
+
+        let group_index = self.switch_level?;
+        let group = local.groups.get(group_index)?;
+
+        let music = group.local.music.clone();
+
+        let level_index = self.switch_diff?;
+        let level = group.local.data.levels.get(level_index)?;
+        let meta = group.local.meta.levels.get(level_index)?;
+
+        let group = PlayGroup {
+            music,
+            group_index,
+            cached: Rc::clone(group),
+        };
+
+        Some((
+            group,
+            level_index,
+            LevelFull {
+                meta: meta.clone(),
+                data: Rc::clone(level),
+            },
+        ))
+    }
 }
 
 impl LevelMenu {
@@ -333,36 +361,8 @@ impl LevelMenu {
         state
     }
 
-    fn get_active_level(&self) -> Option<(PlayGroup, usize, LevelFull)> {
-        let local = self.context.local.inner.borrow();
-
-        let group_index = self.state.switch_level?;
-        let group = local.groups.get(group_index)?;
-
-        let music = group.local.music.clone();
-
-        let level_index = self.state.switch_diff?;
-        let level = group.local.data.levels.get(level_index)?;
-        let meta = group.local.meta.levels.get(level_index)?;
-
-        let group = PlayGroup {
-            music,
-            group_index,
-            cached: Rc::clone(group),
-        };
-
-        Some((
-            group,
-            level_index,
-            LevelFull {
-                meta: meta.clone(),
-                data: Rc::clone(level),
-            },
-        ))
-    }
-
     fn play_level(&mut self) {
-        let Some((group, level_index, level)) = self.get_active_level() else {
+        let Some((group, level_index, level)) = self.state.get_active_level() else {
             log::error!("Trying to play a level, but there is no active level");
             return;
         };
@@ -488,7 +488,7 @@ impl LevelMenu {
 
         // Immediately leaderboard if it's open and on a different level
         if self.ui.leaderboard.window.show.time.is_above_min()
-            && let Some((_, _, level)) = self.get_active_level()
+            && let Some((_, _, level)) = self.state.get_active_level()
         {
             let board = self.state.leaderboard.get_loaded();
             let loaded = &board.level;
@@ -501,7 +501,7 @@ impl LevelMenu {
 
     fn fetch_leaderboard(&mut self) {
         let category = self.state.get_category();
-        if let Some((group, _, level)) = self.get_active_level() {
+        if let Some((group, _, level)) = self.state.get_active_level() {
             let score = Score::new(category.mods.multiplier());
             let meta = ScoreMeta::new_category(category, score, R32::ZERO);
             self.state.leaderboard.get_mut().reload_submit(
@@ -677,6 +677,7 @@ impl geng::State for LevelMenu {
                         .edit_palette
                         .as_ref()
                         .map(|w| &w.state),
+                    Some(&self.ui.detailed_score.state),
                 ];
                 for hide_under in hide_under {
                     if let Some(hide_under) = hide_under

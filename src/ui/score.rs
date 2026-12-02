@@ -2,13 +2,14 @@ use super::*;
 
 use crate::{prelude::Assets, ui::layout::AreaOps};
 
-use ctl_core::score::ScoreMeta;
+use ctl_local::SavedScore;
 
 pub struct ScoreWidget {
     pub state: WidgetState,
     pub assets: Rc<Assets>,
     pub window: UiWindow<()>,
-    pub saved_score: ScoreMeta,
+    pub id: Option<ScoreId>,
+    pub saved_score: SavedScore,
     pub music_name: TextWidget,
     pub difficulty_name: TextWidget,
     pub modifiers: Vec<IconWidget>,
@@ -33,7 +34,8 @@ impl ScoreWidget {
             state: WidgetState::new(),
             assets: assets.clone(),
             window: UiWindow::new((), 0.3).reload_skip(),
-            saved_score: ScoreMeta::default(),
+            id: None,
+            saved_score: SavedScore::default(),
             music_name: TextWidget::new("<Music Title>"),
             difficulty_name: TextWidget::new("<Difficulty>"),
             modifiers: vec![],
@@ -55,15 +57,18 @@ impl ScoreWidget {
 
     pub fn update_state(
         &mut self,
-        score: &ScoreMeta,
+        id: Option<ScoreId>,
+        score: SavedScore,
         music: &MusicInfo,
         level: &LevelInfo,
         practice: bool,
     ) {
+        self.id = id;
         self.saved_score = score.clone();
         self.music_name.text = music.name.clone();
         self.difficulty_name.text = level.name.clone();
         self.modifiers = score
+            .meta
             .category
             .mods
             .iter()
@@ -73,15 +78,15 @@ impl ScoreWidget {
                 Some(icon)
             })
             .collect();
-        self.score_value.text = format!("{}", score.score.calculated.combined).into();
-        self.score_grade = score.score.calculate_grade(score.completion);
+        self.score_value.text = format!("{}", score.score).into();
+        self.score_grade = score.meta.score.calculate_grade(score.meta.completion);
         self.grade.texture = self.assets.get_grade(self.score_grade);
 
         if practice {
             self.completion.show();
             self.completion.text = "Practice".into();
         } else {
-            let completion = (score.completion.as_f32() * 100.0).floor() as isize;
+            let completion = (score.meta.completion.as_f32() * 100.0).floor() as isize;
             if completion < 100 {
                 self.completion.show();
                 self.completion.text = format!("Completion: {}%", completion).into();
@@ -90,10 +95,16 @@ impl ScoreWidget {
             }
         }
 
-        self.accuracy_value.text =
-            format!("{:.2}%", score.score.calculated.accuracy.as_f32() * 100.0).into();
-        self.precision_value.text =
-            format!("{:.2}%", score.score.calculated.precision.as_f32() * 100.0).into();
+        self.accuracy_value.text = format!(
+            "{:.2}%",
+            score.meta.score.calculated.accuracy.as_f32() * 100.0
+        )
+        .into();
+        self.precision_value.text = format!(
+            "{:.2}%",
+            score.meta.score.calculated.precision.as_f32() * 100.0
+        )
+        .into();
     }
 }
 

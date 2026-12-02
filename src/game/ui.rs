@@ -153,10 +153,20 @@ impl GameUI {
                     .extend_right(head_size.x)
                     .extend_symmetric(vec2(0.0, head_size.y) / 2.0);
 
+                let mut detail_score = None;
                 self.leaderboard.update_state(&model.leaderboard);
-                self.leaderboard.update(leaderboard, context);
+                self.leaderboard
+                    .update(leaderboard, context, &mut detail_score);
                 self.leaderboard_head.update(leaderboard_head, context);
                 context.update_focus(self.leaderboard.state.hovered);
+                // TODO
+                // if let Some(score) = detail_score
+                //     && let Some((group, _, level)) = state.get_active_level()
+                //     && let Some(music) = &group.music
+                // {
+                //     self.detailed_score
+                //         .update_state(score, &music.meta, &level.meta, false);
+                // }
 
                 let hover = self.leaderboard.state.hovered || self.leaderboard_head.state.hovered;
                 self.leaderboard.window.layout(
@@ -179,13 +189,19 @@ impl GameUI {
                 let offset = main.height() + screen.height() * t;
 
                 let score = score.translate(vec2(-layout_size * 7.0, offset));
+                let meta = ctl_core::score::ScoreMeta::new(
+                    model.level.config.modifiers.clone(),
+                    model.level.config.health.clone(),
+                    model.score.clone(),
+                    model.current_completion(),
+                );
                 self.score.update_state(
-                    &ctl_core::score::ScoreMeta::new(
-                        model.level.config.modifiers.clone(),
-                        model.level.config.health.clone(),
-                        model.score.clone(),
-                        model.current_completion(),
-                    ),
+                    None,
+                    ctl_local::SavedScore {
+                        user: model.leaderboard.get().user(),
+                        score: meta.score.calculated.combined,
+                        meta,
+                    },
                     &model
                         .level
                         .group

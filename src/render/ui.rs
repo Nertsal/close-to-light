@@ -569,7 +569,7 @@ impl UiRender {
             self.draw_outline(outline_pos, outline_width, theme.light, framebuffer);
         };
 
-        let metrics = &score.saved_score.score.metrics;
+        let metrics = &score.saved_score.meta.score.metrics;
         draw_bar(
             score.accuracy_bar.position,
             theme.highlight,
@@ -594,16 +594,22 @@ impl UiRender {
         self.draw_text(&score.precision_value, framebuffer);
         self.draw_text(&score.precision_text, framebuffer);
 
+        let outline_color = if score.id.is_some() {
+            theme.highlight
+        } else {
+            theme.light
+        };
         self.draw_outline(
             score.state.position.extend_uniform(outline_width),
             outline_width,
-            theme.light,
+            outline_color,
             framebuffer,
         );
     }
 
     pub fn draw_leaderboard(
         &self,
+        detailed_id: Option<ScoreId>,
         leaderboard: &LeaderboardWidget,
         theme: Theme,
         outline_width: f32,
@@ -645,12 +651,18 @@ impl UiRender {
             self.draw_text(&row.score, &mut buffer.color);
             self.draw_text(&row.accuracy, &mut buffer.color);
             self.draw_icon(&row.grade, theme, &mut buffer.color);
-            self.draw_outline(
-                row.state.position,
-                outline_width,
-                theme.light,
-                &mut buffer.color,
-            );
+
+            let mut outline = row.state.position;
+            if row.state.hovered {
+                outline = outline.extend_uniform(-outline_width);
+            }
+            let outline_color = if detailed_id == Some(row.id) {
+                theme.highlight
+            } else {
+                theme.light
+            };
+            self.draw_outline(outline, outline_width, outline_color, &mut buffer.color);
+
             for icon in &row.modifiers {
                 self.draw_icon(icon, theme, &mut buffer.color);
             }

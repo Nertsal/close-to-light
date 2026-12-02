@@ -39,6 +39,7 @@ pub struct MenuUI {
 
     pub leaderboard_head: TextWidget,
     pub leaderboard: LeaderboardWidget,
+    pub detailed_score: ScoreWidget,
 }
 
 impl MenuUI {
@@ -76,6 +77,7 @@ impl MenuUI {
                 .rotated(Angle::from_degrees(90.0))
                 .aligned(vec2(0.5, 0.5)),
             leaderboard: LeaderboardWidget::new(assets, true, context.local.is_online()),
+            detailed_score: ScoreWidget::new(assets),
 
             context,
         }
@@ -224,6 +226,27 @@ impl MenuUI {
             context.update_focus(true);
         }
 
+        // Detailed score
+        {
+            // dbg!(context.pixel_size / context.layout_size);
+            // 0.0925926
+            let size = vec2(13.0, 21.5) * context.layout_size;
+
+            let score =
+                Aabb2::point(screen.align_pos(vec2(1.0, 0.5)) + vec2(-26.0, 0.0) * layout_size)
+                    .extend_left(size.x)
+                    .extend_symmetric(vec2(0.0, size.y) / 2.0);
+
+            let t = self.detailed_score.window.show.time.get_ratio();
+            let t = crate::util::smoothstep(1.0 - t);
+            let offset = screen.height() * t;
+
+            let score = score.translate(vec2(0.0, offset));
+            self.detailed_score
+                .update(score, &mut context.scale_font(0.05 / 0.06));
+            context.update_focus(self.detailed_score.state.hovered);
+        }
+
         let level_select_t = state
             .selected_level
             .as_ref()
@@ -358,12 +381,30 @@ impl MenuUI {
                 .extend_right(head_size.x)
                 .extend_symmetric(vec2(0.0, head_size.y) / 2.0);
 
+            let mut detail_score = None;
             self.leaderboard.update_state(&state.leaderboard);
-            self.leaderboard
-                .update(leaderboard, &mut context.scale_font(0.84));
+            self.leaderboard.update(
+                leaderboard,
+                &mut context.scale_font(0.84),
+                &mut detail_score,
+            );
+            if !self.leaderboard.window.show.going_up {
+                self.detailed_score.window.request = Some(WidgetRequest::Close);
+            }
             self.leaderboard_head
                 .update(leaderboard_head, &context.scale_font(0.9));
             context.update_focus(self.leaderboard.state.hovered);
+            if let Some((id, score)) = detail_score {
+                let loaded = state.leaderboard.get_loaded();
+                self.detailed_score.update_state(
+                    Some(id),
+                    score,
+                    &loaded.music,
+                    &loaded.level,
+                    false,
+                );
+                self.detailed_score.window.request = Some(WidgetRequest::Open);
+            }
 
             let hover = base_t > 0.0
                 && (self.leaderboard.state.hovered || self.leaderboard_head.state.hovered);
