@@ -228,8 +228,6 @@ impl MenuUI {
 
         // Detailed score
         {
-            // dbg!(context.pixel_size / context.layout_size);
-            // 0.0925926
             let size = vec2(13.0, 21.5) * context.layout_size;
 
             let score =

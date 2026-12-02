@@ -7,6 +7,7 @@ pub struct GameUI {
     pub options: OptionsButtonWidget,
     pub leaderboard_head: TextWidget,
     pub leaderboard: LeaderboardWidget,
+    pub detailed_score: ScoreWidget,
     pub score: ScoreWidget,
     pub pause: PauseWidget,
     pub level_duration: TextWidget,
@@ -28,6 +29,7 @@ impl GameUI {
             options: OptionsButtonWidget::new(context, 0.25),
             leaderboard_head: TextWidget::new("Leaderboard").rotated(Angle::from_degrees(90.0)),
             leaderboard,
+            detailed_score: ScoreWidget::new(assets),
             score: ScoreWidget::new(assets),
             pause: PauseWidget::new(),
             level_duration: TextWidget::new("00:00").aligned(vec2(1.0, 0.0)),
@@ -157,16 +159,22 @@ impl GameUI {
                 self.leaderboard.update_state(&model.leaderboard);
                 self.leaderboard
                     .update(leaderboard, context, &mut detail_score);
+                if !self.leaderboard.window.show.going_up {
+                    self.detailed_score.window.request = Some(WidgetRequest::Close);
+                }
                 self.leaderboard_head.update(leaderboard_head, context);
                 context.update_focus(self.leaderboard.state.hovered);
-                // TODO
-                // if let Some(score) = detail_score
-                //     && let Some((group, _, level)) = state.get_active_level()
-                //     && let Some(music) = &group.music
-                // {
-                //     self.detailed_score
-                //         .update_state(score, &music.meta, &level.meta, false);
-                // }
+                if let Some((id, score)) = detail_score {
+                    let loaded = model.leaderboard.get_loaded();
+                    self.detailed_score.update_state(
+                        Some(id),
+                        score,
+                        &loaded.music,
+                        &loaded.level,
+                        false,
+                    );
+                    self.detailed_score.window.request = Some(WidgetRequest::Open);
+                }
 
                 let hover = self.leaderboard.state.hovered || self.leaderboard_head.state.hovered;
                 self.leaderboard.window.layout(
@@ -214,6 +222,23 @@ impl GameUI {
                 );
                 self.score.update(score, context);
                 context.update_focus(self.score.state.hovered);
+            }
+
+            // Detailed score
+            {
+                let size = vec2(13.0, 21.5) * context.layout_size;
+
+                let score = Aabb2::point(main.bottom_right() + vec2(-26.0, 2.0) * layout_size)
+                    .extend_left(size.x)
+                    .extend_down(size.y);
+
+                let t = self.detailed_score.window.show.time.get_ratio();
+                let t = crate::util::smoothstep(1.0 - t);
+                let offset = main.height() + screen.height() * t;
+
+                let score = score.translate(vec2(0.0, offset));
+                self.detailed_score.update(score, context);
+                context.update_focus(self.detailed_score.state.hovered);
             }
         } else {
             self.leaderboard.hide();

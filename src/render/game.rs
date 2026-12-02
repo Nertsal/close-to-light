@@ -541,7 +541,7 @@ impl GameRender {
                     framebuffer,
                     |framebuffer| {
                         self.ui.draw_leaderboard(
-                            None, // TODO
+                            ui.detailed_score.id,
                             &ui.leaderboard,
                             theme,
                             self.font_size * 0.1,
@@ -551,6 +551,10 @@ impl GameRender {
                     },
                 );
                 self.ui.draw_text(&ui.leaderboard_head, framebuffer);
+
+                // detailed score
+                self.ui
+                    .draw_score(&ui.detailed_score, theme, self.font_size * 0.1, framebuffer);
             }
         }
 
