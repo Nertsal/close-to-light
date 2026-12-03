@@ -562,7 +562,7 @@ impl CursorWidget {
             title: TextWidget::new("Cursor"),
             show_trail: WithReset::new(ToggleWidget::new("Show trail"), def.show_trail, reset_icon),
             inner_radius: WithReset::new(
-                SliderWidget::new("Trail size").with_precision(2),
+                SliderWidget::new("Trail size").with_precision(0),
                 def.inner_radius,
                 reset_icon,
             ),
@@ -572,7 +572,7 @@ impl CursorWidget {
                 reset_icon,
             ),
             outer_radius: WithReset::new(
-                SliderWidget::new("Outline width").with_precision(2),
+                SliderWidget::new("Outline width").with_precision(0),
                 def.outer_radius,
                 reset_icon,
             ),
@@ -649,7 +649,7 @@ impl StatefulWidget for CursorWidget {
         let inner_r = self
             .inner_radius
             .update(next_row(), context, &mut state.inner_radius);
-        self.inner_radius.inner.update_value(
+        self.inner_radius.inner.update_value_percent(
             inner_r,
             context,
             &mut state.inner_radius,
@@ -669,7 +669,7 @@ impl StatefulWidget for CursorWidget {
             let outer_r = self
                 .outer_radius
                 .update(next_row(), context, &mut state.outer_radius);
-            self.outer_radius.inner.update_value(
+            self.outer_radius.inner.update_value_percent(
                 outer_r,
                 context,
                 &mut state.outer_radius,
