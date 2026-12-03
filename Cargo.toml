@@ -60,7 +60,7 @@ rfd = "0.18.0"
 webbrowser = "1.0.1"
 directories = "5.0.1"
 notify = "9.0.0"
-arboard = "3.7.0"
+arboard = { version = "3.7.0", features = ["wayland-data-control"] }
 
 # Derive
 darling = "0.20"
@@ -135,7 +135,6 @@ base64.workspace = true
 async-compat.workspace = true
 cbor4ii.workspace = true
 rfd.workspace = true
-arboard = { workspace = true, features = ["wayland-data-control"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { version = "1.36.0", features = ["macros", "rt-multi-thread"] }

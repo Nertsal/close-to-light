@@ -1353,7 +1353,6 @@ dependencies = [
 name = "close-to-light"
 version = "0.1.0"
 dependencies = [
- "arboard",
  "async-compat",
  "async-executor",
  "base64 0.22.1",

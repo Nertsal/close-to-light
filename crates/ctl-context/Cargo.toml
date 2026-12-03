@@ -16,8 +16,8 @@ ctl-local.workspace = true
 geng.workspace = true
 tokio.workspace = true
 steamworks = { workspace = true, optional = true }
-arboard.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 discord-presence.workspace = true
+arboard.workspace = true

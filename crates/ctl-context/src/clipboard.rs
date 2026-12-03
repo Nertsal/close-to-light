@@ -4,6 +4,7 @@ use ctl_assets::CustomTheme;
 
 #[derive(Clone)]
 pub struct Clipboard {
+    #[cfg(not(target_arch = "wasm32"))]
     inner: Option<Rc<RefCell<arboard::Clipboard>>>,
 }
 
@@ -95,6 +96,7 @@ impl Default for Clipboard {
 
 impl Clipboard {
     pub fn new() -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
         let clipboard = match arboard::Clipboard::new() {
             Ok(c) => Some(c),
             Err(err) => {
@@ -103,32 +105,43 @@ impl Clipboard {
             }
         };
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
             inner: clipboard.map(|c| Rc::new(RefCell::new(c))),
         }
     }
 
     pub fn set(&self, item: ClipboardItem) {
-        let Some(clipboard) = self.inner.as_ref() else {
-            return;
-        };
-        let mut clipboard = clipboard.borrow_mut();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let Some(clipboard) = self.inner.as_ref() else {
+                return;
+            };
+            let mut clipboard = clipboard.borrow_mut();
 
-        let text = item.to_string();
-        log::debug!("Set clipboard to: {}", text);
-        if let Err(err) = clipboard.set_text(text) {
-            log::error!("Failed to set clipboard content: {:?}", err);
+            let text = item.to_string();
+            log::debug!("Set clipboard to: {}", text);
+            if let Err(err) = clipboard.set_text(text) {
+                log::error!("Failed to set clipboard content: {:?}", err);
+            }
         }
     }
 
     pub fn get(&self) -> Option<ClipboardItem> {
-        let clipboard = self.inner.as_ref()?;
-        let mut clipboard = clipboard.borrow_mut();
-        let text = clipboard.get_text().ok()?;
-        let item = text
-            .parse::<ClipboardItem>()
-            .unwrap_or(ClipboardItem::Raw(text));
-        log::debug!("Retrieved from clipboard: {:?}", item);
-        Some(item)
+        #[cfg(target_arch = "wasm32")]
+        {
+            None
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let clipboard = self.inner.as_ref()?;
+            let mut clipboard = clipboard.borrow_mut();
+            let text = clipboard.get_text().ok()?;
+            let item = text
+                .parse::<ClipboardItem>()
+                .unwrap_or(ClipboardItem::Raw(text));
+            log::debug!("Retrieved from clipboard: {:?}", item);
+            Some(item)
+        }
     }
 }
 
