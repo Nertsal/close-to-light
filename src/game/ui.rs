@@ -161,6 +161,9 @@ impl GameUI {
                     .update(leaderboard, context, &mut detail_score);
                 if !self.leaderboard.window.show.going_up {
                     self.detailed_score.window.request = Some(WidgetRequest::Close);
+                    if self.detailed_score.window.show.time.is_min() {
+                        self.detailed_score.id = None;
+                    }
                 }
                 self.leaderboard_head.update(leaderboard_head, context);
                 context.update_focus(self.leaderboard.state.hovered);
