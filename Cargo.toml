@@ -55,6 +55,7 @@ async-executor = "1.8.0"
 base64 = "0.22.1"
 async-compat = "0.2.4"
 rfd = "0.18.0"
+env_logger = "0.11.12"
 
 # Local storage
 webbrowser = "1.0.1"
@@ -135,6 +136,7 @@ base64.workspace = true
 async-compat.workspace = true
 cbor4ii.workspace = true
 rfd.workspace = true
+env_logger.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { version = "1.36.0", features = ["macros", "rt-multi-thread"] }

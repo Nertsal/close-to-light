@@ -76,11 +76,64 @@ fn parse_args<T: clap::Parser>() -> T {
     }
 }
 
+struct MultiTarget {
+    #[cfg(not(target_arch = "wasm32"))]
+    file: std::fs::File,
+}
+
+impl MultiTarget {
+    pub fn new() -> anyhow::Result<Self> {
+        Ok(Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            file: {
+                let base = ctl_local::fs::base_path();
+                std::fs::create_dir_all(&base)?;
+                let log_path = base.join("run.log");
+                println!("Setup logging to {:?}", log_path);
+                std::fs::File::options()
+                    .append(true)
+                    .create(true)
+                    .open(log_path)?
+            },
+        })
+    }
+}
+
+impl std::io::Write for MultiTarget {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.file.write(buf)?;
+
+        std::io::stderr().write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.file.flush()?;
+
+        std::io::stderr().flush()?;
+
+        Ok(())
+    }
+}
+
 fn main() {
     geng::setup_panic_handler();
 
     let opts: Opts = parse_args();
 
+    let log_target = if !cfg!(debug_assertions) {
+        match MultiTarget::new() {
+            Ok(target) => env_logger::Target::Pipe(Box::new(target)),
+            Err(err) => {
+                eprintln!("Logging to file is not available: {:?}", err);
+                env_logger::Target::Stderr
+            }
+        }
+    } else {
+        eprintln!("(dev) Setup logging to stderr");
+        env_logger::Target::Stderr
+    };
     let mut builder = logger::builder();
     builder
         .filter_level(
@@ -101,7 +154,8 @@ fn main() {
             },
         )
         .filter_module("calloop", log::LevelFilter::Debug)
-        .filter_module("discord_presence", log::LevelFilter::Off);
+        .filter_module("discord_presence", log::LevelFilter::Off)
+        .target(log_target);
     logger::init_with(builder).expect("failed to init logger");
 
     log::info!("Running Close to Light {}", ctl_constants::GAME_VERSION);

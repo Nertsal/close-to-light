@@ -1372,6 +1372,7 @@ dependencies = [
  "ctl-ui",
  "ctl-util",
  "data-encoding",
+ "env_logger",
  "generational-arena",
  "geng",
  "geng-utils",
