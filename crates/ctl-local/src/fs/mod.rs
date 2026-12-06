@@ -66,10 +66,19 @@ impl Controller {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let base_path = base_path();
-            std::fs::create_dir_all(base_path)?;
+            Self::init()?;
             Ok(Self { geng: geng.clone() })
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn init() -> Result<()> {
+        let base_path = base_path();
+
+        std::fs::create_dir_all(&base_path)?;
+        std::fs::create_dir_all(base_path.join("levels"))?;
+
+        Ok(())
     }
 
     pub async fn load_groups_all(&self) -> Result<Vec<LocalGroup>> {

@@ -40,9 +40,7 @@ impl LevelsWatcher {
                         }
                     }
                 })?;
-            watcher
-                .watch(&watch_path, notify::RecursiveMode::NonRecursive)
-                .unwrap();
+            watcher.watch(&watch_path, notify::RecursiveMode::NonRecursive)?;
             watcher
         };
 
