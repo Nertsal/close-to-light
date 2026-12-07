@@ -309,10 +309,19 @@ impl StatefulWidget for PaletteEditWidget {
         ctl_util::sync_len(&mut self.palette_colors, 4, |i| {
             (WidgetState::new(), colors[i])
         });
-        let poss = pbox.split_columns(4);
+        let poss = pbox.split_columns(self.palette_colors.len());
         for ((widget, color), pos) in itertools::izip![&mut self.palette_colors, poss] {
             let pos = pos.square_shortside();
             widget.update(pos, context);
+            if widget.hovered {
+                let tip = match color {
+                    ThemeColor::Dark => "dark",
+                    ThemeColor::Light => "light",
+                    ThemeColor::Danger => "danger",
+                    ThemeColor::Highlight => "highlight",
+                };
+                tooltip = Some((widget.position, tip));
+            }
             if widget.mouse_left.clicked {
                 self.selected_color = *color;
                 // reset color memory
