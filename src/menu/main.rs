@@ -160,7 +160,10 @@ impl geng::State for MainMenu {
 
         self.ui_context.update(delta_time.as_f32());
 
-        self.context.music.stop(); // TODO: menu music
+        self.context.music.stop();
+        self.context
+            .music
+            .set_main_music_volume(crate::MAIN_MUSIC_VOLUME);
 
         self.leaderboard.get_mut().poll();
 

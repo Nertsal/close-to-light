@@ -41,8 +41,7 @@ impl Model {
     }
 
     pub fn update(&mut self, player_target: vec2<Coord>, delta_time: FloatTime, is_paused: bool) {
-        let options = self.context.get_options();
-        self.context.music.set_volume(options.volume.music());
+        self.context.music.set_volume(1.0);
 
         self.real_time += delta_time;
 
@@ -100,8 +99,6 @@ impl Model {
     }
 
     fn update_timers(&mut self, delta_time: FloatTime) {
-        let options = self.context.get_options();
-
         if let State::Starting { .. } = self.state {
         } else {
             self.play_time += delta_time;
@@ -133,7 +130,7 @@ impl Model {
             self.context.music.set_speed(speed);
         }
         if let State::Lost { .. } | State::Finished = self.state {
-            let volume = switch_t * options.volume.music();
+            let volume = switch_t;
             if volume < 0.0 {
                 self.context.music.stop();
             } else {

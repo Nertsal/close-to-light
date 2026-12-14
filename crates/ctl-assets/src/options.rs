@@ -241,6 +241,7 @@ pub enum ThemeColor {
 pub struct VolumeOptions {
     /// Volume in range `0..=100`.
     pub master: f32, // TODO: range should be part of the type
+    pub main_music_enabled: bool,
 }
 
 impl VolumeOptions {
@@ -252,6 +253,14 @@ impl VolumeOptions {
         self.master()
     }
 
+    pub fn main_music(&self) -> f32 {
+        if self.main_music_enabled {
+            self.master()
+        } else {
+            0.0
+        }
+    }
+
     pub fn sfx(&self) -> f32 {
         self.master()
     }
@@ -259,7 +268,10 @@ impl VolumeOptions {
 
 impl Default for VolumeOptions {
     fn default() -> Self {
-        Self { master: 50.0 }
+        Self {
+            master: 50.0,
+            main_music_enabled: true,
+        }
     }
 }
 

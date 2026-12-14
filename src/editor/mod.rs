@@ -255,8 +255,8 @@ impl geng::State for EditorState {
         self.editor.real_time += delta_time;
         self.interpolation_cache.update();
 
-        let options = self.context.get_options();
-        self.context.music.set_volume(options.volume.music());
+        self.context.music.set_volume(1.0);
+        self.context.music.set_main_music_volume(0.0);
 
         self.context.local.poll();
         self.context

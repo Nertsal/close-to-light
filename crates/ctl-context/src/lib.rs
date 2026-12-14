@@ -62,7 +62,7 @@ impl Context {
 
             geng: geng.clone(),
             assets: assets.clone(),
-            music: Rc::new(MusicManager::new(geng.clone())),
+            music: Rc::new(MusicManager::new(geng.clone(), assets)),
             sfx: Rc::new(SfxManager::new(geng.clone(), options.clone())),
             local: Rc::new(LevelCache::load(client, fs, geng).await?),
             achievements: Achievements::new(),
@@ -123,7 +123,8 @@ impl Context {
             steam.run_callbacks();
         }
 
-        self.music.update(delta_time.as_f32());
+        let volume = self.get_options().volume;
+        self.music.update(delta_time.as_f32(), volume);
     }
 
     pub fn get_options(&self) -> Options {

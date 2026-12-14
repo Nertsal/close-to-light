@@ -837,6 +837,16 @@ impl geng::State for LevelMenu {
 
         self.ui_context.update(delta_time.as_f32());
 
+        // Main music
+        let main_music_volume = if self.ui.options.options.gameplay.music_offset.state.hovered {
+            0.0
+        } else {
+            1.0
+        };
+        self.context
+            .music
+            .set_main_music_volume(main_music_volume * crate::MAIN_MUSIC_VOLUME);
+
         let target_music = || {
             self.state
                 .selected_level
@@ -859,7 +869,7 @@ impl geng::State for LevelMenu {
             } else {
                 1.0
             };
-            self.context.music.set_volume(options.volume.music() * t);
+            self.context.music.set_volume(t);
         } else {
             // Music volume
             let t = (1.0 - self.play_button.hover_time.get_ratio().as_f32())
@@ -871,9 +881,7 @@ impl geng::State for LevelMenu {
                         1.0
                     },
                 );
-            self.context
-                .music
-                .fade_to_volume(options.volume.music() * t);
+            self.context.music.fade_to_volume(t);
 
             // Playing music
             if let Some(active) = target_music() {

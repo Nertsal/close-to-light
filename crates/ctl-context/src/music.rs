@@ -1,5 +1,6 @@
 use super::*;
 
+use ctl_assets::VolumeOptions;
 use ctl_core::types::time_to_seconds;
 use ctl_util::SecondOrderState;
 
@@ -9,17 +10,27 @@ pub struct MusicManager {
 
 struct MusicManagerImpl {
     geng: Geng,
+    options: VolumeOptions,
     volume: SecondOrderState<f32>,
     playing: Option<Music>,
+    main_theme: geng::SoundEffect,
+    main_theme_volume: SecondOrderState<f32>,
 }
 
 impl MusicManager {
-    pub fn new(geng: Geng) -> Self {
+    pub fn new(geng: Geng, assets: &Assets) -> Self {
+        let mut main_theme = assets.main_music.effect(geng.audio().default_type());
+        main_theme.set_volume(0.0);
+        main_theme.set_looped(true);
+        main_theme.play();
         Self {
             inner: RefCell::new(MusicManagerImpl {
                 geng,
+                options: VolumeOptions::default(),
                 volume: SecondOrderState::new(3.0, 1.0, 0.0, 0.5),
                 playing: None,
+                main_theme,
+                main_theme_volume: SecondOrderState::new(0.5, 1.0, 0.0, 0.0),
             }),
         }
     }
@@ -32,19 +43,29 @@ impl MusicManager {
             .map(|music| music.local.clone())
     }
 
+    /// Change volume multiplier on level music (global options still apply).
     pub fn set_volume(&self, volume: f32) {
         let mut inner = self.inner.borrow_mut();
         inner.volume.snap_to(volume, 1.0 / 60.0);
+        let volume_base = inner.options.music();
         if let Some(music) = &mut inner.playing {
-            music.set_volume(volume)
+            music.set_volume(volume * volume_base)
         }
     }
 
+    /// Change volume multiplier on main menu music (global options still apply).
+    pub fn set_main_music_volume(&self, volume: f32) {
+        let mut inner = self.inner.borrow_mut();
+        inner.main_theme_volume.target = volume;
+    }
+
+    /// Smoothly change volume multiplier on level music (global options still apply).
     pub fn fade_to_volume(&self, volume: f32) {
         let mut inner = self.inner.borrow_mut();
         inner.volume.target = volume;
     }
 
+    /// Change playback speed on level music.
     pub fn set_speed(&self, speed: f32) {
         let mut inner = self.inner.borrow_mut();
         if let Some(music) = &mut inner.playing
@@ -54,13 +75,22 @@ impl MusicManager {
         }
     }
 
-    pub fn update(&self, delta_time: f32) {
+    pub fn update(&self, delta_time: f32, options: VolumeOptions) {
         let mut inner = self.inner.borrow_mut();
         inner.volume.update(delta_time);
         let volume = inner.volume.current;
         if let Some(music) = &mut inner.playing {
-            music.set_volume(volume);
+            music.set_volume(volume * options.music());
+            if volume > 0.01 {
+                inner.main_theme_volume.target = 0.0;
+            }
         }
+
+        inner.main_theme_volume.update(delta_time);
+        let v = inner.main_theme_volume.current;
+        inner.main_theme.set_volume(v * options.main_music());
+
+        inner.options = options;
     }
 
     pub fn stop(&self) {

@@ -64,6 +64,8 @@ pub struct Assets {
     pub dither: DitherAssets,
     pub shaders: Shaders,
     pub fonts: Fonts,
+    #[load(path = "closetolight.mp3")]
+    pub main_music: Rc<geng::Sound>,
 }
 
 #[derive(geng::asset::Load)]

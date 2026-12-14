@@ -518,6 +518,8 @@ impl geng::State for Game {
             .window()
             .set_cursor_type(geng::CursorType::None);
 
+        self.context.music.set_main_music_volume(0.0);
+
         self.model.leaderboard.get_mut().poll();
         if let Some(player) = self.model.leaderboard.get_loaded().player {
             self.model.player.info.id = player;

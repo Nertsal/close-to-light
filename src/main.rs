@@ -18,6 +18,7 @@ use ctl_context::Context;
 use geng::prelude::*;
 
 const FIXED_FPS: f64 = 60.0; // TODO: upgrade to 120 i think
+const MAIN_MUSIC_VOLUME: f32 = 0.4;
 
 const DISCORD_SERVER_URL: &str = "https://discord.gg/Aq9bTvSbFN";
 
