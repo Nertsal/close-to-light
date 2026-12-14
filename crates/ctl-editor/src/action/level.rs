@@ -64,6 +64,7 @@ pub enum LevelAction {
     FlipHorizontal(LightId, vec2<Coord>),
     FlipVertical(LightId, vec2<Coord>),
     ToggleDanger(LightId),
+    ToggleFire(LightId),
     ChangeFadeOut(LightId, Change<Time>),
     ChangeFadeIn(LightId, Change<Time>),
     MoveLight(LightId, Change<Time>, Change<vec2<Coord>>),
@@ -163,6 +164,7 @@ impl LevelAction {
             LevelAction::FlipHorizontal(_, _) => false,
             LevelAction::FlipVertical(_, _) => false,
             LevelAction::ToggleDanger(..) => false,
+            LevelAction::ToggleFire(..) => false,
             LevelAction::ChangeFadeOut(_, delta) => delta.is_noop(&0),
             LevelAction::ChangeFadeIn(_, delta) => delta.is_noop(&0),
             LevelAction::MoveLight(_, time, position) => {
@@ -618,6 +620,7 @@ impl LevelEditor {
                 self.modify_movement(light, |movement| movement.flip_vertical(anchor))
             }
             LevelAction::ToggleDanger(light) => self.toggle_danger(light),
+            LevelAction::ToggleFire(light) => self.toggle_fire(light),
             LevelAction::ChangeFadeOut(id, change) => {
                 if let Some(event) = self.level.events.get_mut(id.event)
                     && let Event::Light(light) = &mut event.event
@@ -1174,6 +1177,14 @@ impl LevelEditor {
         }
     }
 
+    fn toggle_fire(&mut self, light_id: LightId) {
+        if let Some(event) = self.level.events.get_mut(light_id.event)
+            && let Event::Light(event) = &mut event.event
+        {
+            event.fire = !event.fire;
+        }
+    }
+
     fn change_hollow(&mut self, light_id: LightId, waypoint_id: WaypointId, change: Change<R32>) {
         if let Some(event) = self.level.events.get_mut(light_id.event)
             && let Event::Light(event) = &mut event.event
@@ -1236,6 +1247,7 @@ impl LevelEditor {
             shape,
             movement,
             danger,
+            fire: false,
         };
 
         let beat = start_beat - light.movement.get_fade_in(); // extra time for the fade in and telegraph

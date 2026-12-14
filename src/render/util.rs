@@ -10,12 +10,30 @@ pub use ctl_render_core::{DashRenderOptions, TextRenderOptions};
 pub struct UtilRender {
     context: Context,
     pub unit_quad: ugli::VertexBuffer<draw2d::TexturedVertex>,
+    fire_texture: ugli::Texture,
+    fire_flow_field_texture: ugli::Texture,
 }
 
 impl UtilRender {
     pub fn new(context: Context) -> Self {
         Self {
             unit_quad: geng_utils::geometry::unit_quad_geometry(context.geng.ugli()),
+            fire_texture: {
+                let mut texture = geng_utils::texture::new_texture(
+                    context.geng.ugli(),
+                    dither::DITHER_RESOLUTION,
+                );
+                texture.set_filter(ugli::Filter::Nearest);
+                texture
+            },
+            fire_flow_field_texture: {
+                let mut texture = geng_utils::texture::new_texture(
+                    context.geng.ugli(),
+                    dither::DITHER_RESOLUTION,
+                );
+                texture.set_filter(ugli::Filter::Nearest);
+                texture
+            },
             context,
         }
     }
@@ -260,6 +278,108 @@ impl UtilRender {
             options,
             transform,
             params.clone(),
+        );
+    }
+
+    pub fn draw_fire(
+        &mut self,
+        time: FloatTime,
+        fire: &[FireParticle],
+        camera: &impl AbstractCamera2d,
+        framebuffer: &mut ugli::Framebuffer,
+    ) {
+        // Fire effect
+        #[derive(ugli::Vertex)]
+        struct FireVertex {
+            i_model_matrix: mat3<f32>,
+            i_color: Rgba<f32>,
+            i_direction: vec2<f32>,
+        }
+        let fire = fire
+            .iter()
+            .map(|particle| FireVertex {
+                i_model_matrix: mat3::translate(particle.position.as_f32())
+                    * mat3::scale_uniform(particle.size.as_f32()),
+                i_color: if particle.danger {
+                    THEME.danger
+                } else {
+                    THEME.light
+                },
+                i_direction: particle.velocity.normalize_or_zero().as_f32(),
+            })
+            .collect();
+        let fire = ugli::VertexBuffer::new_dynamic(self.context.geng.ugli(), fire);
+
+        // Particles
+        let mut fire_buffer =
+            geng_utils::texture::attach_texture(&mut self.fire_texture, self.context.geng.ugli());
+        ugli::clear(&mut fire_buffer, Some(Rgba::TRANSPARENT_BLACK), None, None);
+        let framebuffer_size = fire_buffer.size().as_f32();
+        let intensity = 0.2;
+        ugli::draw(
+            &mut fire_buffer,
+            &self.context.assets.shaders.fire_particles,
+            ugli::DrawMode::TriangleFan,
+            ugli::instanced(&self.unit_quad, &fire),
+            (
+                ugli::uniforms! {
+                    u_color: Rgba::new(intensity, intensity, intensity, 1.0),
+                },
+                camera.uniforms(framebuffer_size),
+            ),
+            ugli::DrawParameters {
+                blend_mode: Some(ugli::BlendMode::combined(ugli::ChannelBlendMode {
+                    src_factor: ugli::BlendFactor::One,
+                    dst_factor: ugli::BlendFactor::One,
+                    equation: ugli::BlendEquation::Max,
+                })),
+                ..Default::default()
+            },
+        );
+
+        // Flow field
+        let mut fire_buffer = geng_utils::texture::attach_texture(
+            &mut self.fire_flow_field_texture,
+            self.context.geng.ugli(),
+        );
+        ugli::clear(&mut fire_buffer, Some(Rgba::TRANSPARENT_BLACK), None, None);
+        let framebuffer_size = fire_buffer.size().as_f32();
+        ugli::draw(
+            &mut fire_buffer,
+            &self.context.assets.shaders.fire_flow_field,
+            ugli::DrawMode::TriangleFan,
+            ugli::instanced(&self.unit_quad, &fire),
+            camera.uniforms(framebuffer_size),
+            ugli::DrawParameters {
+                blend_mode: Some(ugli::BlendMode::combined(ugli::ChannelBlendMode {
+                    src_factor: ugli::BlendFactor::One,
+                    dst_factor: ugli::BlendFactor::Zero,
+                    equation: ugli::BlendEquation::Add,
+                })),
+                ..Default::default()
+            },
+        );
+
+        // Render
+        let t = time.as_f32();
+        ugli::draw(
+            framebuffer,
+            &self.context.assets.shaders.fire,
+            ugli::DrawMode::TriangleFan,
+            &self.unit_quad,
+            ugli::uniforms! {
+                u_time: t,
+                u_texture: &self.fire_texture,
+                u_flow_texture: &self.fire_flow_field_texture,
+            },
+            ugli::DrawParameters {
+                blend_mode: Some(ugli::BlendMode::combined(ugli::ChannelBlendMode {
+                    src_factor: ugli::BlendFactor::One,
+                    dst_factor: ugli::BlendFactor::One,
+                    equation: ugli::BlendEquation::Max,
+                })),
+                ..Default::default()
+            },
         );
     }
 

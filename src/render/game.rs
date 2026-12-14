@@ -116,6 +116,13 @@ impl GameRender {
                     &mut framebuffer,
                 );
             }
+
+            self.util.draw_fire(
+                model.real_time,
+                &model.fire,
+                &model.camera,
+                &mut framebuffer,
+            );
         }
 
         if let Some(button) = &model.transition_button {

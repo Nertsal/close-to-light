@@ -80,6 +80,7 @@ fn infinity_level() -> Level {
             time: 0,
             event: Event::Light(LightEvent {
                 danger: false,
+                fire: false,
                 shape: Shape::circle(r32(1.3)),
                 movement: Movement {
                     initial: WaypointInitial {

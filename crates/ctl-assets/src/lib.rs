@@ -212,18 +212,33 @@ ctl_derive::texture_atlas!(pub SpritesAtlas {
 
 #[derive(geng::asset::Load)]
 pub struct Shaders {
+    /// A solid color.
     pub solid: Rc<ugli::Program>,
+    /// Light gradient based on the texture.
     pub light: Rc<ugli::Program>,
+    /// Mask parts of the texture.
     pub masked: Rc<ugli::Program>,
     pub masked_sdf: Rc<ugli::Program>,
+    /// Textured rendering.
     pub texture: Rc<ugli::Program>,
+    /// Ellipse.
     pub ellipse: Rc<ugli::Program>,
+    /// Textured rendering with z_index.
     pub texture_ui: Rc<ugli::Program>,
     pub radial_texture: Rc<ugli::Program>,
-    pub crt: Rc<ugli::Program>,
-    pub noise_effects: Rc<ugli::Program>,
-    pub color_correction: Rc<ugli::Program>,
     pub color_quad_hsl: Rc<ugli::Program>,
+    /// CRT screen shader.
+    pub crt: Rc<ugli::Program>,
+    /// Chromatic abberation and lateral noise.
+    pub noise_effects: Rc<ugli::Program>,
+    /// Post processing color correction stuff.
+    pub color_correction: Rc<ugli::Program>,
+    /// Particles for fire effect.
+    pub fire_particles: Rc<ugli::Program>,
+    /// Flow field for fire effect.
+    pub fire_flow_field: Rc<ugli::Program>,
+    /// Fire screen shader (masked).
+    pub fire: Rc<ugli::Program>,
 }
 
 #[derive(geng::asset::Load)]

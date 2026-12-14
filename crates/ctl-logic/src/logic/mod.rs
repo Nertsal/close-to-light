@@ -1,4 +1,5 @@
 mod event;
+mod fire;
 
 use ctl_core::score::PauseIndicator;
 
@@ -92,6 +93,7 @@ impl Model {
         // Move
         self.player.collider.position = player_target;
 
+        self.update_fire(delta_time);
         self.update_timers(delta_time);
         self.render_level();
         self.update_player(delta_time);

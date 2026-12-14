@@ -196,6 +196,14 @@ impl AbstractCamera2d for Camera {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct FireParticle {
+    pub position: vec2<Coord>,
+    pub velocity: vec2<Coord>,
+    pub size: Coord,
+    pub danger: bool,
+}
+
 pub struct Model {
     pub context: Context,
     pub transition: Option<Transition>,
@@ -206,6 +214,7 @@ pub struct Model {
     /// Whether the cursor clicked last frame.
     pub cursor_clicked: bool,
     pub vfx: Vfx,
+    pub fire: Vec<FireParticle>,
 
     pub music_offset: Time,
     /// The level being played. Not changed, apart from music being played.
@@ -286,6 +295,7 @@ impl Model {
             ),
             cursor_clicked: false,
             vfx: Vfx::new(),
+            fire: Vec::new(),
 
             music_offset: seconds_to_time(r32(options.gameplay.music_offset * 1e-3))
                 + level.group.cached.local.data.music_offset,

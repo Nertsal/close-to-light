@@ -143,23 +143,24 @@ impl EditorRender {
             1.0
         } * static_alpha;
 
-        let draw_telegraph = |tele: &LightTelegraph, framebuffer: &mut ugli::Framebuffer| {
-            let mut color = get_color(tele.light.event_id, theme);
-            color = color.map_rgb(|x| {
-                x * ctl_assets::GraphicsLightsOptions::default()
-                    .telegraph_brightness(level_editor.model.vfx.palette_swap.current.as_f32())
-            }); // telegraph brightness
-            self.util.draw_telegraph(
-                &tele.light.collider,
-                global_options.graphics.lights.telegraph_width,
-                color,
-                &level_editor.model.camera,
-                framebuffer,
-            );
-        };
-        let draw_light = |light: &Light, framebuffer: &mut ugli::Framebuffer| {
+        let draw_telegraph =
+            |util: &UtilRender, tele: &LightTelegraph, framebuffer: &mut ugli::Framebuffer| {
+                let mut color = get_color(tele.light.event_id, theme);
+                color = color.map_rgb(|x| {
+                    x * ctl_assets::GraphicsLightsOptions::default()
+                        .telegraph_brightness(level_editor.model.vfx.palette_swap.current.as_f32())
+                }); // telegraph brightness
+                util.draw_telegraph(
+                    &tele.light.collider,
+                    global_options.graphics.lights.telegraph_width,
+                    color,
+                    &level_editor.model.camera,
+                    framebuffer,
+                );
+            };
+        let draw_light = |util: &UtilRender, light: &Light, framebuffer: &mut ugli::Framebuffer| {
             let color = get_color(light.event_id, THEME);
-            self.util.draw_light_gradient(
+            util.draw_light_gradient(
                 &light.collider,
                 light.hollow,
                 color,
@@ -174,10 +175,18 @@ impl EditorRender {
         // Lights
         if let Some(level) = &level_editor.level_state.dynamic_level {
             for tele in &level.telegraphs {
-                draw_telegraph(tele, &mut pixel_buffer);
+                draw_telegraph(&self.util, tele, &mut pixel_buffer);
             }
             for light in &level.lights {
-                draw_light(light, &mut pixel_buffer);
+                draw_light(&self.util, light, &mut pixel_buffer);
+            }
+            if level_editor.level_state.static_level.is_none() {
+                self.util.draw_fire(
+                    level_editor.model.real_time,
+                    &level_editor.model.fire,
+                    &level_editor.model.camera,
+                    &mut pixel_buffer,
+                );
             }
         }
         let mut pixel_buffer = self
@@ -187,7 +196,7 @@ impl EditorRender {
         // Telegraphs
         if let Some(level) = &level_editor.level_state.dynamic_level {
             for tele in &level.telegraphs {
-                draw_telegraph(tele, &mut pixel_buffer);
+                draw_telegraph(&self.util, tele, &mut pixel_buffer);
             }
         }
         self.context.geng.draw2d().textured_quad(
@@ -202,8 +211,14 @@ impl EditorRender {
         // Lights
         if let Some(level) = &level_editor.level_state.static_level {
             for light in &level.lights {
-                draw_light(light, &mut pixel_buffer);
+                draw_light(&self.util, light, &mut pixel_buffer);
             }
+            self.util.draw_fire(
+                level_editor.real_time,
+                &level_editor.model.fire,
+                &level_editor.model.camera,
+                &mut pixel_buffer,
+            );
         }
         let mut pixel_buffer = self
             .dither
@@ -212,7 +227,7 @@ impl EditorRender {
         // Telegraphs
         if let Some(level) = &level_editor.level_state.static_level {
             for tele in &level.telegraphs {
-                draw_telegraph(tele, &mut pixel_buffer);
+                draw_telegraph(&self.util, tele, &mut pixel_buffer);
             }
         }
         self.context.geng.draw2d().textured_quad(

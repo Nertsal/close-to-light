@@ -482,6 +482,15 @@ impl LayoutHelper<'_> {
                     button.checked = light.danger;
                     tooltip.update(&button.state, "D", context);
 
+                    let fire_pos = bar.cut_top(self.button_height);
+                    bar.cut_top(self.spacing);
+                    let button = context.state.get_root_or(|| ToggleWidget::new("Fire"));
+                    button.update(fire_pos, context);
+                    if button.state.mouse_left.clicked {
+                        actions.push(LevelAction::ToggleFire(light_id).into());
+                    }
+                    button.checked = light.fire;
+
                     let timing = &self.level_editor.level.timing;
 
                     {

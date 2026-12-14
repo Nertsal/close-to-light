@@ -10,6 +10,8 @@ pub struct Light {
     pub lifetime: Time,
     /// Whether the light is dangerous.
     pub danger: bool,
+    /// Whether the light is on fire.
+    pub fire: bool,
     /// Makes the light hollow.
     pub hollow: R32,
     /// Id of the original event in the level.
