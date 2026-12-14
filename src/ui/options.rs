@@ -203,9 +203,10 @@ impl StatefulWidget for OptionsWidget {
         let mut custom_themes = state.context.get_themes();
         let spacing = context.layout_size;
 
-        let volume = main.cut_top(5.0 * context.layout_size);
+        let volume = main.clone().cut_top(7.0 * context.layout_size);
         self.volume.update(volume, context, &mut options.volume);
-        // main.cut_top(spacing);
+        main.cut_top(self.volume.state.position.height());
+        main.cut_top(spacing);
 
         let palette = main.clone().cut_top(6.0 * context.layout_size);
         self.palette.update(
@@ -230,7 +231,7 @@ impl StatefulWidget for OptionsWidget {
 
         let cursor = main.clone().cut_top(5.0 * context.font_size);
         self.cursor.update(cursor, context, &mut options.cursor);
-        main.cut_top(self.graphics.state.position.height());
+        main.cut_top(self.cursor.state.position.height());
         main.cut_top(spacing);
         let cursor_size =
             if self.cursor.inner_radius.state.hovered || self.cursor.outer_radius.state.hovered {
@@ -256,6 +257,7 @@ pub struct VolumeWidget {
     pub state: WidgetState,
     pub title: TextWidget,
     pub master: SliderWidget,
+    pub main_menu_enabled: ToggleWidget,
 }
 
 impl VolumeWidget {
@@ -264,6 +266,7 @@ impl VolumeWidget {
             state: WidgetState::new().with_sfx(WidgetSfxConfig::hover()),
             title: TextWidget::new("Volume"),
             master: SliderWidget::new("").with_precision(0),
+            main_menu_enabled: ToggleWidget::new("Main Menu Music"),
         }
     }
 }
@@ -281,20 +284,35 @@ impl StatefulWidget for VolumeWidget {
         context: &mut UiContext,
         state: &mut Self::State<'_>,
     ) {
-        self.state.update(position, context);
         let mut main = position;
 
         let title = main.cut_top(context.font_size * 1.2);
         self.title.align(vec2(0.5, 0.5));
         self.title.update(title, context);
 
-        let row = Aabb2::point(main.top_left())
+        let mut current_row = Aabb2::point(main.top_left())
             .extend_right(main.width())
             .extend_down(context.font_size * 1.1);
-        let rows = row.stack(vec2(0.0, -row.height() - context.layout_size * 0.1), 1);
+        let mut min_y = current_row.min.y;
+        let layout_size = context.layout_size;
+        let mut next_row = |scale: f32| -> Aabb2<f32> {
+            let row = current_row.with_height(current_row.height() * scale, 1.0);
+            current_row = current_row.translate(vec2(0.0, -row.height() - layout_size * 0.1));
+            min_y = row.min.y;
+            row
+        };
 
         self.master
-            .update_value(rows[0], context, &mut state.master, RANGE_VOLUME);
+            .update_value(next_row(1.0), context, &mut state.master, RANGE_VOLUME);
+        self.main_menu_enabled.update_state(
+            next_row(FONT_FIT_SCALE),
+            &context.scale_font(FONT_FIT_SCALE),
+            &mut state.main_music_enabled,
+        );
+
+        let mut position = position;
+        position.min.y = min_y;
+        self.state.update(position, context);
     }
 }
 

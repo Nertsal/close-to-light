@@ -943,6 +943,7 @@ impl UiRender {
                     let volume = &ui.options.volume;
                     self.draw_text(&volume.title, framebuffer);
                     self.draw_slider(&volume.master, theme, framebuffer);
+                    self.draw_toggle_widget(&volume.main_menu_enabled, theme, framebuffer);
                 }
 
                 {
