@@ -335,8 +335,28 @@ impl EditorState {
 
         match &mut drag.target {
             DragTarget::SelectionArea { original, extra } => {
-                let area = Aabb2::from_corners(drag.from_world_raw, self.editor.cursor_world_pos);
-                let area = Collider::aabb(area);
+                let camera = &level_editor.model.camera;
+                let from_world = camera
+                    .screen_to_world(self.framebuffer_size.as_f32(), drag.from_screen)
+                    .as_r32();
+                let area = {
+                    let a = from_world;
+                    let b = self.editor.cursor_world_pos;
+                    let delta = b - a;
+                    let n = camera.rotation.current.unit_vec();
+                    let nn = n.rotate_90();
+
+                    let position = (a + b) / r32(2.0);
+                    let rotation = camera.rotation.current;
+                    let width = vec2::dot(delta, n).abs();
+                    let height = vec2::dot(delta, nn).abs();
+
+                    Collider {
+                        position,
+                        rotation,
+                        shape: Shape::Rectangle { width, height },
+                    }
+                };
                 extra.clear();
 
                 if let Some(waypoints) = &level_editor.level_state.waypoints {

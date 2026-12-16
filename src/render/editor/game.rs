@@ -621,8 +621,10 @@ impl EditorRender {
                 && let DragTarget::SelectionArea { .. } = drag.target
             {
                 let color = Color::lerp(theme.dark, theme.highlight, 0.5);
-                let selection = Aabb2::from_corners(drag.from_world_raw, editor.cursor_world_pos)
-                    .map_bounds(|p| world_to_screen(p.as_f32()));
+                let selection = Aabb2::from_corners(
+                    drag.from_screen,
+                    world_to_screen(editor.cursor_world_pos.as_f32()),
+                );
                 let pixel = ctl_render_core::get_pixel_scale(ui_buffer.size());
                 let width = 2.0 * pixel;
                 self.ui.fill_quad(
