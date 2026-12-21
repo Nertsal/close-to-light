@@ -11,3 +11,5 @@ ctl-local.workspace = true
 ctl-util.workspace = true
 geng.workspace = true
 generational-arena.workspace = true
+rayon.workspace = true
+smallvec.workspace = true

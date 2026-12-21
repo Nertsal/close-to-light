@@ -1,5 +1,9 @@
 use super::*;
 
+use rayon::iter::{
+    IntoParallelIterator, IntoParallelRefIterator, IntoParallelRefMutIterator, ParallelIterator,
+};
+
 #[derive(Debug, Clone)]
 pub enum ParticleDistribution {
     Circle {
@@ -55,59 +59,65 @@ impl ParticleDistribution {
 impl Model {
     pub fn update_fire(&mut self, delta_time: FloatTime) {
         // Move fire
-        for particle in &mut self.fire {
+        self.fire.par_iter_mut().for_each(|particle| {
             particle.position += particle.velocity * delta_time;
             particle.size -= r32(0.5) * delta_time;
-        }
+        });
         self.fire.retain(|particle| particle.size.as_f32() > 0.0);
 
         // Spawn more fire
-        let mut rng = thread_rng();
-        for light in &self.level_state.lights {
-            if !light.fire {
-                continue;
-            }
+        let particles = self
+            .level_state
+            .lights
+            .par_iter()
+            .flat_map(|light| {
+                if !light.fire {
+                    return None;
+                }
 
-            let cover = r32(0.7);
-            let (size, shape) = match light.collider.shape {
-                Shape::Circle { radius } => (
-                    radius,
-                    ParticleDistribution::Circle {
-                        center: light.collider.position,
-                        radius: radius * cover,
-                    },
-                ),
-                Shape::Line { width } => (
-                    width,
-                    ParticleDistribution::Quad {
-                        aabb: Aabb2::point(light.collider.position)
-                            .extend_symmetric(vec2(r32(20.0), width * r32(0.25) * cover)),
-                        angle: light.collider.rotation,
-                    },
-                ),
-                Shape::Rectangle { width, height } => (
-                    width.min(height),
-                    ParticleDistribution::Quad {
-                        aabb: Aabb2::point(light.collider.position)
-                            .extend_symmetric(vec2(width, height) * r32(0.25) * cover),
-                        angle: light.collider.rotation,
-                    },
-                ),
-            };
-            let pos = shape.sample(&mut rng, r32(1.0));
-            let size = size * r32(0.3);
-            let angle_offset = match light.collider.shape {
-                Shape::Circle { .. } => Angle::ZERO,
-                Shape::Line { .. } => Angle::from_degrees(r32(90.0)),
-                Shape::Rectangle { .. } => Angle::from_degrees(r32(45.0)),
-            };
-            self.fire
-                .extend(pos.into_iter().map(|position| FireParticle {
+                let mut rng = thread_rng();
+                let cover = r32(0.7);
+                let (size, shape) = match light.collider.shape {
+                    Shape::Circle { radius } => (
+                        radius,
+                        ParticleDistribution::Circle {
+                            center: light.collider.position,
+                            radius: radius * cover,
+                        },
+                    ),
+                    Shape::Line { width } => (
+                        width,
+                        ParticleDistribution::Quad {
+                            aabb: Aabb2::point(light.collider.position)
+                                .extend_symmetric(vec2(r32(20.0), width * r32(0.25) * cover)),
+                            angle: light.collider.rotation,
+                        },
+                    ),
+                    Shape::Rectangle { width, height } => (
+                        width.min(height),
+                        ParticleDistribution::Quad {
+                            aabb: Aabb2::point(light.collider.position)
+                                .extend_symmetric(vec2(width, height) * r32(0.25) * cover),
+                            angle: light.collider.rotation,
+                        },
+                    ),
+                };
+                let pos = shape.sample(&mut rng, r32(1.0));
+                let size = size * r32(0.3);
+                let angle_offset = match light.collider.shape {
+                    Shape::Circle { .. } => Angle::ZERO,
+                    Shape::Line { .. } => Angle::from_degrees(r32(90.0)),
+                    Shape::Rectangle { .. } => Angle::from_degrees(r32(45.0)),
+                };
+                Some(pos.into_par_iter().map(move |position| FireParticle {
                     position,
                     velocity: (light.collider.rotation + angle_offset).unit_vec() * r32(2.0),
                     size,
                     danger: light.danger,
-                }));
-        }
+                }))
+            })
+            .flatten()
+            .collect::<Vec<_>>();
+        self.fire.extend(particles);
     }
 }
