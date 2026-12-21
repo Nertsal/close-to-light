@@ -26,6 +26,8 @@ pub struct EditorState {
     ui_focused: bool,
     ui_context: UiContext,
     interpolation_cache: InterpolationCache,
+    /// Used for touchpad input to better discretise scrolling.
+    wheel_scroll: f32,
 }
 
 impl EditorState {
@@ -42,6 +44,7 @@ impl EditorState {
             ui_context: UiContext::new(context.clone()),
             editor: Editor::new(context.clone(), config, group),
             interpolation_cache: InterpolationCache::new(),
+            wheel_scroll: 0.0,
             context,
         };
         editor.context.set_status("In Editor");

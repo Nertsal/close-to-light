@@ -212,8 +212,12 @@ impl EditorState {
                 _ => {}
             },
             geng::Event::Wheel { delta } => {
-                let delta = delta as f32;
-                if !self.ui_focused && self.ui.game.hovered {
+                const WHEEL_DISCRETISATION: f32 = 20.0;
+                let delta = delta as f32 / WHEEL_DISCRETISATION;
+                self.wheel_scroll += delta;
+                let delta = self.wheel_scroll - self.wheel_scroll.fract();
+                self.wheel_scroll = self.wheel_scroll.fract();
+                if delta.abs() > 0.0 && !self.ui_focused && self.ui.game.hovered {
                     if ctrl {
                         // Zoom view in/out
                         let delta = delta.signum() * 0.25;
