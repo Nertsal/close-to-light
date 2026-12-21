@@ -1,6 +1,12 @@
 list:
     just --list
 
+profile *ARGS:
+    cargo build --profile profiling --target-dir target/profiling -F dev
+    ln -s --force ../../../assets/ ./target/profiling/profiling/assets
+    ln -s --force ../../../close-to-assets/ ./target/profiling/close-to-assets
+    samply record --output ./target/profiling/profiling.json -- ./target/profiling/profiling/close-to-light {{ARGS}}
+
 # Test that all targets build correctly and tests pass
 test:
     cargo build --release # Native build

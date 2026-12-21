@@ -1,2 +1,6 @@
 [target.'cfg(unix)']
 rustflags = ["-C", "link-arg=-Wl,-rpath,$ORIGIN"]
+
+[profile.profiling]
+inherits = "release"
+debug = true
