@@ -208,6 +208,7 @@ pub struct Model {
     pub context: Context,
     pub transition: Option<Transition>,
     pub leaderboard: Leaderboard,
+    pub interpolation_cache: InterpolationCache,
 
     pub camera: Camera,
     pub player: Player,
@@ -282,6 +283,7 @@ impl Model {
                 &context.achievements,
             ),
             context,
+            interpolation_cache: InterpolationCache::new(),
 
             camera: default_camera(),
             player: Player::new(

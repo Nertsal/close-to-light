@@ -220,6 +220,7 @@ impl PracticeWidget {
                     None,
                     Some(&mut vfx),
                     true,
+                    &mut state.interpolation_cache,
                 ));
             }
         }

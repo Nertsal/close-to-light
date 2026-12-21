@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::interpolation::cache::InterpolationCache;
+
 /// A renderable state of the level at some given time.
 #[derive(Debug, Clone)]
 pub struct LevelState {
@@ -47,6 +49,7 @@ impl LevelState {
         ignore_after: Option<Time>,
         mut vfx: Option<&mut Vfx>,
         reset_vfx_after_finish: bool,
+        cache: &mut InterpolationCache,
     ) -> Self {
         let mut state = Self {
             time,
@@ -64,7 +67,7 @@ impl LevelState {
         }
 
         for (i, e) in level.events.iter().enumerate() {
-            state.render_event(e, Some(i), vfx.as_deref_mut());
+            state.render_event(e, Some(i), vfx.as_deref_mut(), cache);
         }
 
         if reset_vfx_after_finish
@@ -83,6 +86,7 @@ impl LevelState {
         event: &TimedEvent,
         event_id: Option<usize>,
         vfx: Option<&mut Vfx>,
+        cache: &mut InterpolationCache,
     ) {
         if let Some(time) = self.ignore_after
             && event.time > time
@@ -104,7 +108,7 @@ impl LevelState {
                     return;
                 }
                 let (light, telegraph, waypoints) =
-                    render_light(light, time, event_id, precede_time, &timing);
+                    render_light(light, time, event_id, precede_time, &timing, cache);
                 self.lights.extend(light);
                 self.telegraphs.extend(telegraph);
                 self.waypoints.extend(waypoints);
@@ -211,6 +215,7 @@ pub fn render_light(
     event_id: Option<usize>,
     precede_time: Time,
     timing: &TimingPoint,
+    cache: &mut InterpolationCache,
 ) -> (Option<Light>, Option<LightTelegraph>, Vec<LightWaypoint>) {
     let movement = &event.movement;
     let base_light = event.clone().instantiate(event_id);
@@ -219,7 +224,7 @@ pub fn render_light(
 
     // Light
     let light = (relative_time > Time::ZERO && relative_time < duration).then(|| {
-        let transform = event.movement.get(relative_time);
+        let transform = cache.get_or_bake_at(&event.movement, relative_time);
         let mut main_light = base_tele.light.clone();
         main_light.collider = base_light.collider.transformed(transform);
         let (id, _, closest_time) = event.movement.closest_waypoint(relative_time);
@@ -233,7 +238,7 @@ pub fn render_light(
     let (telegraph, waypoints) = if relative_time > duration {
         (None, vec![])
     } else {
-        let transform = event.movement.get(relative_time);
+        let transform = cache.get_or_bake_at(&event.movement, relative_time);
         let mut main_tele = base_tele.clone();
         main_tele.light.collider = base_light.collider.transformed(transform);
 

@@ -179,6 +179,7 @@ impl EditorState {
             include_cursor.then_some(self.editor.cursor_world_pos_snapped),
             self.editor.visualize_beat,
             self.editor.show_only_selected,
+            &mut self.interpolation_cache,
         );
 
         {

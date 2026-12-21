@@ -61,6 +61,7 @@ pub struct LevelMenu {
 
 pub struct MenuState {
     pub context: Context,
+    pub interpolation_cache: InterpolationCache,
     pub leaderboard: Leaderboard,
     pub options: GameOptions,
     pub player: Player,
@@ -307,6 +308,7 @@ impl LevelMenu {
             state: MenuState {
                 options: GameOptions::new(context.clone(), leaderboard.clone()),
                 context: context.clone(),
+                interpolation_cache: InterpolationCache::new(),
                 leaderboard,
                 player,
                 config: LevelConfig::default(),

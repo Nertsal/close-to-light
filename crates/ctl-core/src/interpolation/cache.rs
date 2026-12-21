@@ -38,6 +38,10 @@ impl InterpolationCache {
         &cached.baked
     }
 
+    pub fn get_or_bake_at(&mut self, movement: &Movement, time: Time) -> TransformLight {
+        movement.get_baked(time, self.get_or_bake(movement))
+    }
+
     /// Removes unused entries from the cache.
     /// Call at the end of the frame to keep the cached info relevant.
     pub fn clear_irrelevant(&mut self) {

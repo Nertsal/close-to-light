@@ -1,4 +1,5 @@
 pub mod bezier;
+pub mod cache;
 pub mod spline;
 mod transform;
 

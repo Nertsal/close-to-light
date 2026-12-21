@@ -7,7 +7,11 @@ pub mod types;
 pub mod util;
 
 pub mod prelude {
-    pub use crate::{interpolation::*, model::*, types::*};
+    pub use crate::{
+        interpolation::{cache::InterpolationCache, *},
+        model::*,
+        types::*,
+    };
 
     pub use std::collections::VecDeque;
 

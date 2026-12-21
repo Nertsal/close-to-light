@@ -2,6 +2,7 @@ use super::*;
 
 pub struct GameplayPreview {
     pub context: Context,
+    pub interpolation_cache: InterpolationCache,
     pub camera: Camera2d,
     pub level: Level,
     pub state: LevelState,
@@ -13,8 +14,8 @@ pub struct GameplayPreview {
 impl GameplayPreview {
     pub fn new(context: Context) -> Self {
         let level = infinity_level();
+        let mut interpolation_cache = InterpolationCache::new();
         Self {
-            context,
             camera: Camera2d {
                 center: vec2::ZERO,
                 rotation: Angle::ZERO,
@@ -24,11 +25,14 @@ impl GameplayPreview {
                     scale: 1.0,
                 },
             },
-            state: LevelState::render(&level, 0, None, None, false),
+            state: LevelState::render(&level, 0, None, None, false, &mut interpolation_cache),
             level,
             player: Player::new(Collider::new(vec2::ZERO, Shape::circle(r32(0.5))), r32(1.0)),
             real_time: FloatTime::ZERO,
             render_time: 0,
+
+            interpolation_cache,
+            context,
         }
     }
 
@@ -55,7 +59,14 @@ impl GameplayPreview {
                 light.movement.get_fade_in() + seconds_to_time(self.real_time) % duration;
         }
 
-        self.state = LevelState::render(&self.level, self.render_time, None, None, false);
+        self.state = LevelState::render(
+            &self.level,
+            self.render_time,
+            None,
+            None,
+            false,
+            &mut self.interpolation_cache,
+        );
 
         if let Some(light) = self.state.lights.first() {
             self.player.collider.position = light.collider.position;

@@ -45,6 +45,7 @@ impl Model {
         self.context.music.set_volume(1.0);
 
         self.real_time += delta_time;
+        self.interpolation_cache.update();
 
         if is_paused && let State::Playing = self.state {
             // Update pause indicator
@@ -98,6 +99,8 @@ impl Model {
         self.render_level();
         self.update_player(delta_time);
         self.update_state(delta_time, is_paused);
+
+        self.interpolation_cache.clear_irrelevant();
     }
 
     fn update_timers(&mut self, delta_time: FloatTime) {
@@ -156,6 +159,7 @@ impl Model {
             ignore_time,
             Some(&mut self.vfx),
             true,
+            &mut self.interpolation_cache,
         );
     }
 

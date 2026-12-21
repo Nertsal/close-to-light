@@ -419,7 +419,8 @@ impl LevelEditor {
 
             context,
         };
-        editor.render_lights(None, None, visualize_beat, show_only_selected);
+        let mut cache = InterpolationCache::new(); // NOTE: wasting resources on first frame, but that's ok
+        editor.render_lights(None, None, visualize_beat, show_only_selected, &mut cache);
         editor
     }
 
@@ -684,6 +685,7 @@ impl LevelEditor {
         cursor_world_pos_snapped: Option<vec2<Coord>>,
         visualize_beat: bool,
         show_only_selected: bool,
+        interpolation_cache: &mut InterpolationCache,
     ) {
         let (static_time, dynamic_time) = if let EditingState::Playing { .. } = self.state {
             // TODO: self.music.play_position()
@@ -717,11 +719,19 @@ impl LevelEditor {
             .flatten();
         let level = selected_level.as_ref().unwrap_or(&self.level);
 
-        let static_level = static_time
-            .map(|time| LevelState::render(level, time, None, Some(&mut self.model.vfx), false));
+        let static_level = static_time.map(|time| {
+            LevelState::render(
+                level,
+                time,
+                None,
+                Some(&mut self.model.vfx),
+                false,
+                interpolation_cache,
+            )
+        });
         let dynamic_level = dynamic_time.map(|time| {
             let vfx = static_time.is_none().then_some(&mut self.model.vfx);
-            LevelState::render(level, time, None, vfx, false)
+            LevelState::render(level, time, None, vfx, false, interpolation_cache)
         });
 
         let mut hovered_light = self.timeline_light_hover.take();

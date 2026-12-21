@@ -4,7 +4,6 @@ mod config;
 mod grid;
 mod group;
 mod history;
-mod interpolation_cache;
 mod level;
 mod state;
 #[cfg(test)]
@@ -18,7 +17,6 @@ pub use self::{
     grid::*,
     group::*,
     history::*,
-    interpolation_cache::*,
     level::*,
     state::{EditingState, *},
 };
