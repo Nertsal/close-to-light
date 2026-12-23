@@ -1956,6 +1956,7 @@ dependencies = [
  "geng",
  "geng-utils",
  "num-rational",
+ "smallvec",
 ]
 
 [[package]]

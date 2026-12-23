@@ -62,7 +62,7 @@ impl WidgetOld for TextWidget {
 }
 
 impl TextWidget {
-    pub fn draw_colored(&self, context: &UiContext, color: Color) -> Geometry {
+    pub fn draw_colored(&self, context: &UiContext, color: Color, geometry: &mut Geometry) {
         let font = &context.context.assets.fonts.pixel;
         let measure = font.measure(&self.text, 1.0);
 
@@ -88,13 +88,14 @@ impl TextWidget {
             self.text.clone(),
             geng_utils::layout::aabb_pos(self.state.position, options.align),
             options,
+            geometry,
         )
     }
 }
 
 impl Widget for TextWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
-        self.draw_colored(context, self.options.color)
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
+        self.draw_colored(context, self.options.color, geometry)
     }
 }

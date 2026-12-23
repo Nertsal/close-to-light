@@ -3,11 +3,11 @@ use super::*;
 pub struct GeometryWidget {
     pub state: WidgetState,
     #[allow(clippy::type_complexity)]
-    pub geometry: Box<dyn Fn(&WidgetState, &UiContext) -> Geometry>,
+    pub geometry: Box<dyn Fn(&WidgetState, &UiContext, &mut Geometry)>,
 }
 
 impl GeometryWidget {
-    pub fn new(geometry: impl Fn(&WidgetState, &UiContext) -> Geometry + 'static) -> Self {
+    pub fn new(geometry: impl Fn(&WidgetState, &UiContext, &mut Geometry) + 'static) -> Self {
         Self {
             state: WidgetState::new(),
             geometry: Box::new(geometry),
@@ -21,7 +21,7 @@ impl GeometryWidget {
 
 impl Widget for GeometryWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
-        (self.geometry)(&self.state, context)
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
+        (self.geometry)(&self.state, context, geometry)
     }
 }

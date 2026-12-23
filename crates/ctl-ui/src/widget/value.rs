@@ -173,7 +173,7 @@ impl<T: Float + Interpolatable> ValueWidget<T> {
 
 impl<T: 'static + Float> Widget for ValueWidget<T> {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let theme = context.theme();
 
         let mut fg_color = theme.light;
@@ -181,7 +181,7 @@ impl<T: 'static + Float> Widget for ValueWidget<T> {
             fg_color = theme.highlight;
         }
 
-        let mut geometry = self.value_text.draw_colored(context, fg_color);
+        self.value_text.draw_colored(context, fg_color, geometry);
 
         let controlling = self.control_state.mouse_left.pressed.is_some();
         let value = if controlling { self.target } else { self.value };
@@ -197,42 +197,44 @@ impl<T: 'static + Float> Widget for ValueWidget<T> {
 
                 let tick = |t: f32| quad.align_pos(vec2(t, 0.5));
 
-                geometry.merge(context.geometry.texture_pp(
+                context.geometry.texture_pp(
                     tick(0.0),
                     theme.highlight,
                     0.5,
                     &context.context.assets.atlas.timeline_tick_smol(),
-                ));
-                geometry.merge(context.geometry.texture_pp(
+                    geometry,
+                );
+                context.geometry.texture_pp(
                     tick(t.as_f32()),
                     theme.highlight,
                     0.5,
                     &context.context.assets.atlas.timeline_tick_tiny(),
-                ));
-                geometry.merge(context.geometry.texture_pp(
+                    geometry,
+                );
+                context.geometry.texture_pp(
                     tick(1.0),
                     theme.light,
                     0.5,
                     &context.context.assets.atlas.timeline_tick_smol(),
-                ));
+                    geometry,
+                );
 
-                geometry.merge(context.geometry.quad(fill, theme.highlight));
-                geometry.merge(context.geometry.quad(quad, theme.light));
+                context.geometry.quad(fill, theme.highlight, geometry);
+                context.geometry.quad(quad, theme.light, geometry);
             }
             ValueControl::Circle { zero_angle, period } => {
                 let angle = Angle::from_radians((value / period).as_f32() * std::f32::consts::TAU);
                 let angle = zero_angle + angle;
 
                 let texture = context.context.assets.atlas.value_knob();
-                geometry.merge(context.geometry.texture(
+                context.geometry.texture(
                     quad,
                     mat3::rotate_around(quad.center(), angle),
                     theme.light,
                     &texture,
-                ));
+                    geometry,
+                );
             }
         }
-
-        geometry
     }
 }

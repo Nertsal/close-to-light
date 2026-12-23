@@ -104,7 +104,7 @@ impl<T> DropdownWidget<T> {
 
 impl<T: 'static> Widget for DropdownWidget<T> {
     simple_widget_state!(text);
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let outline_width = context.font_size * 0.1;
         let theme = context.theme();
 
@@ -112,8 +112,6 @@ impl<T: 'static> Widget for DropdownWidget<T> {
         if self.text.state.hovered {
             fg_color = theme.highlight;
         }
-
-        let mut geometry = Geometry::new();
 
         let mut bounds = self.dropdown_state.position;
         let height = bounds.height() * self.dropdown_window.show.time.get_ratio();
@@ -128,39 +126,36 @@ impl<T: 'static> Widget for DropdownWidget<T> {
                     std::mem::swap(&mut fg_color, &mut bg_color);
                 }
 
-                window.merge(text.draw_colored(context, fg_color));
+                text.draw_colored(context, fg_color, &mut window);
 
                 let position = text.state.position;
-                window.merge(if text.state.mouse_left.pressed.is_some() {
+                if text.state.mouse_left.pressed.is_some() {
                     context.geometry.quad_fill(
                         position.extend_uniform(-outline_width * 0.5),
                         outline_width,
                         bg_color,
+                        &mut window,
                     )
                 } else {
                     context
                         .geometry
-                        .quad_fill(position, outline_width, bg_color)
-                });
+                        .quad_fill(position, outline_width, bg_color, &mut window)
+                };
                 // window.merge(text.draw(context));
             }
-            window.merge(
-                context
-                    .geometry
-                    .quad_fill(bounds, outline_width, theme.dark),
-            );
-            geometry.merge(context.geometry.masked(bounds, window));
-            geometry.merge(
-                context
-                    .geometry
-                    .quad_outline(bounds, outline_width, theme.light),
-            );
-            geometry.change_z_index(10);
-        } else {
-            geometry.merge(self.text.draw_colored(context, fg_color));
-        }
 
-        geometry
+            context
+                .geometry
+                .quad_fill(bounds, outline_width, theme.dark, &mut window);
+
+            let _r = context.geometry.override_z_index(10);
+            context.geometry.masked(bounds, window, geometry);
+            context
+                .geometry
+                .quad_outline(bounds, outline_width, theme.light, geometry);
+        } else {
+            self.text.draw_colored(context, fg_color, geometry);
+        }
     }
 }
 
@@ -208,7 +203,7 @@ impl<T: PartialEq + Clone> DropdownValueWidget<T> {
 
 impl<T: 'static> Widget for DropdownValueWidget<T> {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let theme = context.theme();
 
         let mut fg_color = theme.light;
@@ -216,10 +211,8 @@ impl<T: 'static> Widget for DropdownValueWidget<T> {
             fg_color = theme.highlight;
         }
 
-        let mut geometry = self.name.draw_colored(context, fg_color);
-        geometry.merge(self.dropdown.draw(context));
-
-        geometry
+        self.name.draw_colored(context, fg_color, geometry);
+        self.dropdown.draw(context, geometry);
     }
 }
 

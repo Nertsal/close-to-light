@@ -95,28 +95,30 @@ impl UtilRender {
             );
         }
 
-        // Triangles & Textures
-        let triangles =
-            ugli::VertexBuffer::new_dynamic(self.context.geng.ugli(), geometry.triangles);
-        ugli::draw(
-            framebuffer,
-            &self.context.assets.shaders.texture_ui,
-            ugli::DrawMode::Triangles,
-            &triangles,
-            (
-                ugli::uniforms! {
-                    u_texture: self.context.assets.atlas.texture(),
-                    u_model_matrix: mat3::identity(),
-                    u_color: Color::WHITE,
+        if !geometry.triangles.is_empty() {
+            // Triangles & Textures
+            let triangles =
+                ugli::VertexBuffer::new_dynamic(self.context.geng.ugli(), geometry.triangles);
+            ugli::draw(
+                framebuffer,
+                &self.context.assets.shaders.texture_ui,
+                ugli::DrawMode::Triangles,
+                &triangles,
+                (
+                    ugli::uniforms! {
+                        u_texture: self.context.assets.atlas.texture(),
+                        u_model_matrix: mat3::identity(),
+                        u_color: Color::WHITE,
+                    },
+                    camera.uniforms(framebuffer_size),
+                ),
+                ugli::DrawParameters {
+                    blend_mode: Some(ugli::BlendMode::straight_alpha()),
+                    depth_func: Some(ugli::DepthFunc::Less),
+                    ..default()
                 },
-                camera.uniforms(framebuffer_size),
-            ),
-            ugli::DrawParameters {
-                blend_mode: Some(ugli::BlendMode::straight_alpha()),
-                depth_func: Some(ugli::DepthFunc::Less),
-                ..default()
-            },
-        );
+            );
+        }
     }
 
     pub fn draw_nine_slice(

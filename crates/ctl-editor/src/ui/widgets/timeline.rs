@@ -240,7 +240,7 @@ impl TimelineWidget {
             let size = (vec2::splat(18.0) * self.ppu).map(|x| x.round() as usize);
             let pos = (time + self.scroll) as f32 * self.scale;
             let pos = center + vec2(pos, 0.0);
-            ctl_util::pixel_perfect_aabb_direct(pos, size.as_f32(), vec2(0.5, 0.5))
+            ctl_util::pixel_perfect_aabb_direct(pos, vec2(0.5, 0.5), size.as_f32())
         };
         let render_time = |line: &WidgetState, time: Time| render_at(line.position.center(), time);
         let render_light = |time: Time, i: usize| {
@@ -1393,16 +1393,18 @@ fn pre_event_time(event: &Event) -> Time {
 
 impl Widget for TimelineWidget {
     simple_widget_state!();
-    fn draw_top(&self, context: &UiContext) -> Geometry {
+    fn draw_top(&self, context: &UiContext, geometry: &mut Geometry) {
         let pixel = self.ppu;
         let theme = context.theme();
         let atlas = &context.context.assets.atlas;
 
-        let mut geometry = Geometry::new();
+        let mut window = Geometry::new();
 
         // Selection
         if let Some(area) = self.selection_area {
-            geometry.merge(context.geometry.quad_outline(area, pixel, theme.light));
+            context
+                .geometry
+                .quad_outline(area, pixel, theme.light, &mut window);
             // self.ui.fill_quad(
             //     selection.extend_uniform(width),
             //     crate::util::with_alpha(color, 0.5),
@@ -1424,12 +1426,13 @@ impl Widget for TimelineWidget {
                 context.geometry.framebuffer_size.as_f32(),
             );
 
-            geometry.merge(context.geometry.texture(
+            context.geometry.texture(
                 position,
                 mat3::identity(),
                 theme.highlight,
                 texture,
-            ));
+                &mut window,
+            );
         }
 
         // Main line ticks
@@ -1454,27 +1457,23 @@ impl Widget for TimelineWidget {
                     (red, &atlas.timeline_tick_smol())
                 }
             };
-            geometry.merge(context.geometry.texture_pp_at(pos, color, pixel, texture));
+            context
+                .geometry
+                .texture_pp_at(pos, color, pixel, texture, &mut window);
         }
 
         let position = self.state.position;
-        geometry = context.geometry.masked(position, geometry);
+        context.geometry.masked(position, window, geometry);
         let width = pixel * 2.0;
-        geometry.merge(context.geometry.quad_outline(
-            position.extend_uniform(width),
-            width,
-            theme.light,
-        ));
-
-        geometry
+        context
+            .geometry
+            .quad_outline(position.extend_uniform(width), width, theme.light, geometry);
     }
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let pixel = self.ppu;
         let theme = context.theme();
         let atlas = &context.context.assets.atlas;
         let bounds = self.state.position;
-
-        let mut geometry = Geometry::new();
 
         // Lifetime dots
         for &dot in &self.dots {
@@ -1485,7 +1484,7 @@ impl Widget for TimelineWidget {
                 &geng::PixelPerfectCamera,
                 context.geometry.framebuffer_size.as_f32(),
             );
-            geometry.merge(context.geometry.quad(dot, theme.light));
+            context.geometry.quad(dot, theme.light, geometry);
         }
 
         // Main
@@ -1497,7 +1496,7 @@ impl Widget for TimelineWidget {
         main_bar.max = main_bar
             .max
             .clamp_coordinates(bounds.min.x..=bounds.max.x, bounds.min.y..=bounds.max.y);
-        geometry.merge(context.geometry.quad(main_bar, theme.light));
+        context.geometry.quad(main_bar, theme.light, geometry);
 
         // Highlight
         if let Some(bar) = &self.highlight_bar {
@@ -1510,13 +1509,17 @@ impl Widget for TimelineWidget {
             highlight_bar.max = highlight_bar
                 .max
                 .clamp_coordinates(bounds.min.x..=bounds.max.x, bounds.min.y..=bounds.max.y);
-            geometry.merge(context.geometry.quad(highlight_bar, theme.highlight));
+            context
+                .geometry
+                .quad(highlight_bar, theme.highlight, geometry);
         }
 
         // Time marks
         for &(pos, color) in &self.marks {
             let texture = atlas.timeline_time_mark();
-            geometry.merge(context.geometry.texture_pp_at(pos, color, pixel, &texture));
+            context
+                .geometry
+                .texture_pp_at(pos, color, pixel, &texture, geometry);
         }
 
         let waveform = &self.music_waveform;
@@ -1560,27 +1563,25 @@ impl Widget for TimelineWidget {
                         }
                     })
                     .collect();
-                geometry.merge(context.geometry.custom(triangles));
+                context.geometry.custom(triangles, geometry);
             }
         }
 
         // NOTE: mask is done manually because it weirdly affects the rendering order
         let width = pixel * 2.0;
-        geometry.merge(
-            context
-                .geometry
-                .quad_fill(bounds.extend_uniform(width), width, theme.dark),
-        );
+
+        context
+            .geometry
+            .quad_fill(bounds.extend_uniform(width), width, theme.dark, geometry);
 
         // Side panels
 
-        geometry.merge(context.geometry.quad_outline(
+        context.geometry.quad_outline(
             self.allocated_position.position.extend_uniform(width),
             width,
             theme.light,
-        ));
-
-        geometry
+            geometry,
+        );
     }
 }
 
@@ -1609,21 +1610,19 @@ impl IconWidget {
 
 impl Widget for IconWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let pixel_scale = self.ppu;
         let theme = context.theme();
-        let mut geometry = Geometry::new();
 
         let fg_color = theme.get_color(self.color);
 
-        geometry.merge(context.geometry.texture_pp_at(
+        context.geometry.texture_pp_at(
             self.state.position.center(),
             fg_color,
             pixel_scale,
             &self.texture,
-        ));
-
-        geometry
+            geometry,
+        );
     }
 }
 
@@ -1669,11 +1668,10 @@ impl IconButtonWidget {
 
 impl Widget for IconButtonWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let pixel_scale = self.ppu;
         let theme = context.theme();
         let outline_width = pixel_scale * 3.0;
-        let mut geometry = Geometry::new();
 
         let mut fg_color = theme.get_color(self.color);
         let mut bg_color = theme.get_color(self.bg_color);
@@ -1693,32 +1691,33 @@ impl Widget for IconButtonWidget {
                     context.geometry.framebuffer_size.as_f32(),
                 );
 
-                geometry.merge(context.geometry.texture(
+                context.geometry.texture(
                     position,
                     mat3::identity(),
                     fg_color,
                     &self.texture,
-                ));
-                geometry.merge(context.geometry.quad_fill(
+                    geometry,
+                );
+                context.geometry.quad_fill(
                     position.extend_uniform(outline_width + pixel_scale),
                     outline_width,
                     bg_color,
-                ));
+                    geometry,
+                );
             }
             HighlightMode::Color(highlight) => {
                 if self.state.hovered {
                     fg_color = theme.get_color(highlight);
                 }
-                geometry.merge(context.geometry.texture_pp_at(
+                context.geometry.texture_pp_at(
                     self.state.position.center(),
                     fg_color,
                     pixel_scale,
                     &self.texture,
-                ));
+                    geometry,
+                );
             }
         }
-
-        geometry
     }
 }
 

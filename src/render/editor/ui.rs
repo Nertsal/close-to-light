@@ -16,21 +16,21 @@ impl EditorRender {
 
         let mut geometry = Geometry::new();
         if let Some(widget) = &editor_ui.confirm {
-            geometry.merge(widget.draw(ui).with_z_index(widget.state().z_index));
+            widget.draw(ui, &mut geometry);
         }
-        geometry.merge(editor_ui.context_menu.draw(ui));
+        editor_ui.context_menu.draw(ui, &mut geometry);
 
         let geometry = RefCell::new(geometry);
+        ui.geometry.clear_z_override();
         ui.state.iter_widgets(
             |w| {
-                geometry
-                    .borrow_mut()
-                    .merge(w.draw_top(ui).with_z_index(w.state().z_index));
+                let _r = ui.geometry.override_z_index(w.state().z_index);
+                w.draw_top(ui, &mut geometry.borrow_mut());
+                ui.geometry.clear_z_override();
             },
             |w| {
-                geometry
-                    .borrow_mut()
-                    .merge(w.draw(ui).with_z_index(w.state().z_index));
+                let _r = ui.geometry.override_z_index(w.state().z_index);
+                w.draw(ui, &mut geometry.borrow_mut());
             },
         );
         let geometry = geometry.into_inner();

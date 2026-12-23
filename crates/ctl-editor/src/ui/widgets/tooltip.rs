@@ -51,18 +51,21 @@ impl TooltipWidget {
 
 impl Widget for TooltipWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         if !self.visible {
-            return Geometry::new();
+            return;
         }
 
         let position = self.state.position;
         let theme = context.theme();
         let width = context.font_size * 0.1;
-        let mut geometry = context.geometry.quad_fill(position, width, theme.dark);
-        geometry.merge(self.title.draw(context));
-        geometry.merge(self.text.draw(context));
-        geometry.merge(context.geometry.quad_outline(position, width, theme.light));
-        geometry
+        context
+            .geometry
+            .quad_fill(position, width, theme.dark, geometry);
+        self.title.draw(context, geometry);
+        self.text.draw(context, geometry);
+        context
+            .geometry
+            .quad_outline(position, width, theme.light, geometry);
     }
 }

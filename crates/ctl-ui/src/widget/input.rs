@@ -195,23 +195,22 @@ impl InputWidget {
         };
     }
 
-    pub fn draw_colored(&self, context: &UiContext, color: Color) -> Geometry {
+    pub fn draw_colored(&self, context: &UiContext, color: Color, geometry: &mut Geometry) {
         let theme = context.theme();
-        let mut geometry = self.name.draw_colored(context, color);
-        geometry.merge(self.text.draw_colored(context, color));
+        self.name.draw_colored(context, color, geometry);
+        self.text.draw_colored(context, color, geometry);
         if self.editing {
             let pos = self.text.state.position;
             let underline = Aabb2::point(pos.center() - vec2(0.0, context.font_size * 0.5))
                 .extend_symmetric(vec2(pos.width(), context.font_size * 0.1) / 2.0);
-            geometry.merge(context.geometry.quad(underline, theme.highlight));
+            context.geometry.quad(underline, theme.highlight, geometry);
         }
-        geometry
     }
 }
 
 impl Widget for InputWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
-        self.draw_colored(context, self.name.options.color)
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
+        self.draw_colored(context, self.name.options.color, geometry)
     }
 }

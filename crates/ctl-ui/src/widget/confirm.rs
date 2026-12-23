@@ -102,7 +102,7 @@ impl WidgetOld for ConfirmWidget {
 
 impl Widget for ConfirmWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let outline_width = context.font_size * 0.1;
         let theme = context.theme();
 
@@ -113,31 +113,26 @@ impl Widget for ConfirmWidget {
 
         let mut in_window = Geometry::new();
         let title = self.title.state.position;
-        in_window.merge(
-            context
-                .geometry
-                .quad_fill(title, outline_width, theme.light),
-        );
-        in_window.merge(self.title.draw_colored(context, theme.dark));
-        in_window.merge(self.message.draw(context));
-        in_window.merge(self.confirm_icon.draw(context));
-        in_window.merge(self.discard_icon.draw(context));
-        in_window.merge(self.confirm_text.draw(context));
-        in_window.merge(self.discard_text.draw(context));
+
+        context
+            .geometry
+            .quad_fill(title, outline_width, theme.light, &mut in_window);
+        self.title.draw_colored(context, theme.dark, &mut in_window);
+        self.message.draw(context, &mut in_window);
+        self.confirm_icon.draw(context, &mut in_window);
+        self.discard_icon.draw(context, &mut in_window);
+        self.confirm_text.draw(context, &mut in_window);
+        self.discard_text.draw(context, &mut in_window);
 
         let window = window.with_height(height, 1.0);
-        let mut geometry = Geometry::new();
-        geometry.merge(
-            context
-                .geometry
-                .quad_outline(window, outline_width, theme.light),
-        );
-        geometry.merge(
-            context
-                .geometry
-                .quad_fill(window, outline_width, theme.dark),
-        );
-        geometry.merge(context.geometry.masked(window, in_window));
-        geometry
+
+        context
+            .geometry
+            .quad_outline(window, outline_width, theme.light, geometry);
+
+        context
+            .geometry
+            .quad_fill(window, outline_width, theme.dark, geometry);
+        context.geometry.masked(window, in_window, geometry);
     }
 }

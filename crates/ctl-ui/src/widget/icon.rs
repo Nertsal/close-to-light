@@ -63,17 +63,18 @@ impl WidgetOld for IconWidget {
 
 impl Widget for IconWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         if !self.state.visible {
-            return Geometry::new();
+            return;
         }
 
         let theme = context.theme();
-        let mut geometry = context.geometry.texture_pp(
+        context.geometry.texture_pp(
             self.state.position.center(),
             theme.get_color(self.color),
             0.5,
             &self.texture,
+            geometry,
         );
 
         if let Some(bg) = &self.background {
@@ -84,23 +85,23 @@ impl Widget for IconWidget {
                     // } else {
                     //     &self.assets.sprites.fill
                     // };
-                    geometry.merge(context.geometry.nine_slice(
+                    context.geometry.nine_slice(
                         self.state.position,
                         theme.get_color(bg.color),
                         texture,
-                    ));
+                        geometry,
+                    );
                 }
                 IconBackgroundKind::Circle => {
-                    geometry.merge(context.geometry.texture_pp(
+                    context.geometry.texture_pp(
                         self.state.position.center(),
                         theme.get_color(bg.color),
                         0.5,
                         &context.context.assets.atlas.circle(),
-                    ));
+                        geometry,
+                    );
                 }
             }
         }
-
-        geometry
     }
 }

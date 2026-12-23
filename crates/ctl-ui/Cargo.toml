@@ -17,3 +17,4 @@ ctl-util.workspace = true
 geng.workspace = true
 geng-utils.workspace = true
 num-rational.workspace = true
+smallvec.workspace = true

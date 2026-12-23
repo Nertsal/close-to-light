@@ -106,34 +106,37 @@ impl OptionWidget {
 
 impl Widget for ContextMenuWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let mut position = self.state.position;
         let position = position.cut_top(self.extension.current * position.height());
 
         if position.height() < MIN_SIZE || position.width() < MIN_SIZE {
-            return Geometry::new();
+            return;
         }
 
         let theme = context.theme();
         let width = context.font_size * 0.2;
 
         let mut window = Geometry::new();
-        window.merge(context.geometry.quad_outline(position, width, theme.light));
+        context
+            .geometry
+            .quad_outline(position, width, theme.light, &mut window);
 
         for option in &self.options {
-            window.merge(option.draw(context));
+            option.draw(context, &mut window);
         }
 
-        window.merge(context.geometry.quad_fill(position, width, theme.dark));
+        context
+            .geometry
+            .quad_fill(position, width, theme.dark, &mut window);
 
-        context.geometry.masked(position, window)
+        context.geometry.masked(position, window, geometry)
     }
 }
 
 impl Widget for OptionWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
-        let mut geometry = Geometry::new();
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let width = self.text.options.size * 0.1;
         let theme = context.theme();
         let mut fg_color = theme.light;
@@ -143,17 +146,20 @@ impl Widget for OptionWidget {
             std::mem::swap(&mut fg_color, &mut bg_color);
         }
 
-        geometry.merge(self.text.draw_colored(context, fg_color));
+        self.text.draw_colored(context, fg_color, geometry);
 
         let position = self.state.position;
-        geometry.merge(if self.state.mouse_left.pressed.is_some() {
+        if self.state.mouse_left.pressed.is_some() {
+            context.geometry.quad_fill(
+                position.extend_uniform(-width * 0.5),
+                width,
+                bg_color,
+                geometry,
+            )
+        } else {
             context
                 .geometry
-                .quad_fill(position.extend_uniform(-width * 0.5), width, bg_color)
-        } else {
-            context.geometry.quad_fill(position, width, bg_color)
-        });
-
-        geometry
+                .quad_fill(position, width, bg_color, geometry)
+        };
     }
 }

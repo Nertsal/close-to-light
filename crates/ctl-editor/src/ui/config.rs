@@ -348,15 +348,14 @@ impl EditorConfigUi {
 
             level_bounds.min.y = bar.max.y;
             let bounds = context.state.get_root_or(|| {
-                GeometryWidget::new(|state, context| {
-                    let mut geometry = ctl_ui::geometry::Geometry::new();
+                GeometryWidget::new(|state, context, geometry| {
                     let width = 5.0;
-                    geometry.merge(context.geometry.quad_outline(
+                    context.geometry.quad_outline(
                         state.position.extend_uniform(width * 1.25),
                         width,
                         context.theme().light,
-                    ));
-                    geometry
+                        geometry,
+                    );
                 })
             });
             bounds.update(level_bounds, context);

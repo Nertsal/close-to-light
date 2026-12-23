@@ -94,9 +94,9 @@ impl BeatValueWidget {
 
 impl Widget for BeatValueWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let theme = context.theme();
-        let mut geometry = self.value_text.draw(context);
+        self.value_text.draw(context, geometry);
 
         let quad = self.control_state.position;
         let width = quad.height() * 0.05;
@@ -110,29 +110,30 @@ impl Widget for BeatValueWidget {
 
             let tick = |t: f32| quad.align_pos(vec2(t, 0.5));
 
-            geometry.merge(context.geometry.texture_pp(
+            context.geometry.texture_pp(
                 tick(0.0),
                 theme.highlight,
                 0.5,
                 &context.context.assets.atlas.timeline_tick_smol(),
-            ));
-            geometry.merge(context.geometry.texture_pp(
+                geometry,
+            );
+            context.geometry.texture_pp(
                 tick(t),
                 theme.highlight,
                 0.5,
                 &context.context.assets.atlas.timeline_tick_tiny(),
-            ));
-            geometry.merge(context.geometry.texture_pp(
+                geometry,
+            );
+            context.geometry.texture_pp(
                 tick(1.0),
                 theme.light,
                 0.5,
                 &context.context.assets.atlas.timeline_tick_smol(),
-            ));
+                geometry,
+            );
 
-            geometry.merge(context.geometry.quad(fill, theme.highlight));
-            geometry.merge(context.geometry.quad(quad, theme.light));
+            context.geometry.quad(fill, theme.highlight, geometry);
+            context.geometry.quad(quad, theme.light, geometry);
         }
-
-        geometry
     }
 }

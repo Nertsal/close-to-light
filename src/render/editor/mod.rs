@@ -114,10 +114,12 @@ impl EditorRender {
             if !editor.render_options.hide_ui {
                 // Game border
                 let width = 10.0;
-                let mut border = context.geometry.quad_outline(
+                let mut border = ctl_ui::geometry::Geometry::new();
+                context.geometry.quad_outline(
                     ui.game.position.extend_uniform(5.0),
                     width,
                     theme.light,
+                    &mut border,
                 );
                 border.change_z_index(9999);
                 self.util

@@ -45,32 +45,35 @@ impl WidgetOld for ButtonWidget {
 
 impl Widget for ButtonWidget {
     simple_widget_state!(text);
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         if !self.text.state.visible {
-            return Geometry::new();
+            return;
         }
 
         let theme = context.theme();
         let state = &self.text.state;
         let width = self.text.options.size * 0.2;
 
-        let mut geometry = self.text.draw(context);
+        self.text.draw(context, geometry);
 
         let position = state.position;
         let bg_color = theme.get_color(self.bg_color);
-        geometry.merge(if state.mouse_left.pressed.is_some() {
+        if state.mouse_left.pressed.is_some() {
             context
                 .geometry
-                .quad_fill(position.extend_uniform(-width), width, bg_color)
+                .quad_fill(position.extend_uniform(-width), width, bg_color, geometry)
         } else if state.hovered {
+            context.geometry.quad_fill(
+                position.extend_uniform(-width * 0.5),
+                width,
+                bg_color,
+                geometry,
+            )
+        } else {
             context
                 .geometry
-                .quad_fill(position.extend_uniform(-width * 0.5), width, bg_color)
-        } else {
-            context.geometry.quad_fill(position, width, bg_color)
-        });
-
-        geometry
+                .quad_fill(position, width, bg_color, geometry)
+        };
     }
 }
 
@@ -131,11 +134,11 @@ impl WidgetOld for IconButtonWidget {
 
 impl Widget for IconButtonWidget {
     simple_widget_state!(icon);
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         if !self.icon.state.visible {
-            return Geometry::new();
+            return;
         }
-        self.icon.draw(context)
+        self.icon.draw(context, geometry)
     }
 }
 
@@ -223,7 +226,7 @@ impl WidgetOld for ToggleButtonWidget {
 
 impl Widget for ToggleButtonWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let theme = context.theme();
         let width = self.text.options.size * 0.2;
         let (bg_color, fg_color) = if self.selected || (self.icon.is_none() && self.state.hovered) {
@@ -233,13 +236,16 @@ impl Widget for ToggleButtonWidget {
         };
 
         let outline = self.text.state.position;
-        let mut geometry = context.geometry.quad_fill(outline, width, bg_color);
-        geometry.merge(self.text.draw_colored(context, fg_color));
+        context
+            .geometry
+            .quad_fill(outline, width, bg_color, geometry);
+        self.text.draw_colored(context, fg_color, geometry);
         if let Some(icon) = &self.icon {
-            geometry.merge(icon.draw(context));
+            icon.draw(context, geometry);
         }
-        geometry.merge(context.geometry.quad_outline(outline, width, theme.light));
-        geometry
+        context
+            .geometry
+            .quad_outline(outline, width, theme.light, geometry);
     }
 }
 
@@ -287,7 +293,7 @@ impl ToggleWidget {
 
 impl Widget for ToggleWidget {
     simple_widget_state!();
-    fn draw(&self, context: &UiContext) -> Geometry {
+    fn draw(&self, context: &UiContext, geometry: &mut Geometry) {
         let theme = context.theme();
         let width = self.text.options.size * 0.1;
 
@@ -296,19 +302,18 @@ impl Widget for ToggleWidget {
             fg_color = theme.get_color(self.checked_color);
         }
 
-        let mut geometry = self.text.draw_colored(context, fg_color);
-        geometry.merge(
-            context
-                .geometry
-                .quad_outline(self.tick.position, width, fg_color),
-        );
+        self.text.draw_colored(context, fg_color, geometry);
+
+        context
+            .geometry
+            .quad_outline(self.tick.position, width, fg_color, geometry);
         if self.checked {
-            geometry.merge(context.geometry.quad_fill(
+            context.geometry.quad_fill(
                 self.tick.position,
                 width,
                 theme.get_color(self.checked_color),
-            ));
+                geometry,
+            );
         }
-        geometry
     }
 }
