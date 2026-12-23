@@ -8,6 +8,13 @@ use ctl_core::types::{FloatTime, Time, seconds_to_time, time_to_seconds};
 use geng::prelude::*;
 use geng_utils::bounded::Bounded;
 
+/// Construct a pixel perfect AABB assuming that the coordinates are already in screen-space.
+pub fn pixel_perfect_aabb_direct(pos: vec2<f32>, size: vec2<f32>, align: vec2<f32>) -> Aabb2<f32> {
+    let align_size = (size * align).map(f32::fract);
+    let pos = pos.map(f32::floor) + align_size;
+    Aabb2::point(pos).extend_symmetric(size / 2.0)
+}
+
 pub fn sync_len<T>(arr: &mut Vec<T>, target: usize, f: impl FnMut(usize) -> T) {
     if arr.len() > target {
         arr.drain(target..);

@@ -240,13 +240,7 @@ impl TimelineWidget {
             let size = (vec2::splat(18.0) * self.ppu).map(|x| x.round() as usize);
             let pos = (time + self.scroll) as f32 * self.scale;
             let pos = center + vec2(pos, 0.0);
-            geng_utils::pixel::pixel_perfect_aabb(
-                pos,
-                vec2(0.5, 0.5),
-                size,
-                &geng::PixelPerfectCamera,
-                context.geometry.framebuffer_size.as_f32(),
-            )
+            ctl_util::pixel_perfect_aabb_direct(pos, size.as_f32(), vec2(0.5, 0.5))
         };
         let render_time = |line: &WidgetState, time: Time| render_at(line.position.center(), time);
         let render_light = |time: Time, i: usize| {
