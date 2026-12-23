@@ -6,10 +6,19 @@ use crate::ui::geometry::Geometry;
 
 use ctl_render_core::SubTexture;
 pub use ctl_render_core::{DashRenderOptions, TextRenderOptions};
+use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+
+#[derive(ugli::Vertex, Clone)]
+struct FireVertex {
+    i_model_matrix: mat3<f32>,
+    i_color: Rgba<f32>,
+    i_direction: vec2<f32>,
+}
 
 pub struct UtilRender {
     context: Context,
     pub unit_quad: ugli::VertexBuffer<draw2d::TexturedVertex>,
+    fire_particles_buffer: Vec<FireVertex>,
     fire_texture: ugli::Texture,
     fire_flow_field_texture: ugli::Texture,
 }
@@ -18,6 +27,7 @@ impl UtilRender {
     pub fn new(context: Context) -> Self {
         Self {
             unit_quad: geng_utils::geometry::unit_quad_geometry(context.geng.ugli()),
+            fire_particles_buffer: Vec::new(),
             fire_texture: {
                 let mut texture = geng_utils::texture::new_texture(
                     context.geng.ugli(),
@@ -288,15 +298,12 @@ impl UtilRender {
         camera: &impl AbstractCamera2d,
         framebuffer: &mut ugli::Framebuffer,
     ) {
-        // Fire effect
-        #[derive(ugli::Vertex)]
-        struct FireVertex {
-            i_model_matrix: mat3<f32>,
-            i_color: Rgba<f32>,
-            i_direction: vec2<f32>,
+        if fire.is_empty() {
+            return;
         }
-        let fire = fire
-            .iter()
+
+        // Fire effect
+        fire.par_iter()
             .map(|particle| FireVertex {
                 i_model_matrix: mat3::translate(particle.position.as_f32())
                     * mat3::scale_uniform(particle.size.as_f32()),
@@ -307,8 +314,11 @@ impl UtilRender {
                 },
                 i_direction: particle.velocity.normalize_or_zero().as_f32(),
             })
-            .collect();
-        let fire = ugli::VertexBuffer::new_dynamic(self.context.geng.ugli(), fire);
+            .collect_into_vec(&mut self.fire_particles_buffer);
+        let fire = ugli::VertexBuffer::new_dynamic(
+            self.context.geng.ugli(),
+            self.fire_particles_buffer.clone(),
+        );
 
         // Particles
         let mut fire_buffer =

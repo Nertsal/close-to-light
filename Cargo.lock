@@ -1377,6 +1377,7 @@ dependencies = [
  "geng",
  "geng-utils",
  "parry2d",
+ "rayon",
  "rfd",
  "serde",
  "sha2 0.10.9",
