@@ -182,7 +182,7 @@ impl EditorRender {
             }
             if level_editor.level_state.static_level.is_none() {
                 self.util.draw_fire(
-                    level_editor.model.real_time,
+                    level_editor.real_time,
                     &level_editor.model.fire,
                     &level_editor.model.camera,
                     &mut pixel_buffer,
