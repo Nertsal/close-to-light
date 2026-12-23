@@ -1,6 +1,27 @@
-use geng_utils::conversions::Aabb2RealConversions;
-
 use super::*;
+
+struct Helper<'a> {
+    editor: &'a Editor,
+    level_editor: &'a LevelEditor,
+    screen_aabb: Aabb2<f32>,
+    interpolation_cache: &'a mut InterpolationCache,
+    post_vfx: PostVfx,
+
+    global_options: Options,
+    theme: Theme,
+}
+
+struct Drawer<'a> {
+    static_alpha: f32,
+    dynamic_alpha: f32,
+    selecting_area: bool,
+    select_color: Color,
+    hover_color: Color,
+
+    get_color: &'a dyn Fn(Option<usize>, Theme) -> Color,
+    draw_light: &'a dyn Fn(&UtilRender, &Light, &mut ugli::Framebuffer),
+    draw_telegraph: &'a dyn Fn(&UtilRender, &LightTelegraph, &mut ugli::Framebuffer),
+}
 
 impl EditorRender {
     pub(super) fn draw_game(
@@ -10,7 +31,6 @@ impl EditorRender {
         interpolation_cache: &mut InterpolationCache,
         post_vfx: PostVfx,
     ) {
-        let options = &editor.render_options;
         let global_options = editor.context.get_options();
         let mut theme = global_options.theme;
 
@@ -24,11 +44,9 @@ impl EditorRender {
             theme.dark = Color::lerp(dark, light, swap_t);
         }
 
-        let game_buffer = &mut self.post_render.begin(self.game_texture.size(), theme.dark);
-
-        ugli::clear(game_buffer, Some(theme.dark), None, None);
-
         let Some(level_editor) = &editor.level_edit else {
+            let game_buffer = &mut self.post_render.begin(self.game_texture.size(), theme.dark);
+            ugli::clear(game_buffer, Some(theme.dark), None, None);
             let game_buffer = &mut geng_utils::texture::attach_texture(
                 &mut self.game_texture,
                 self.context.geng.ugli(),
@@ -37,6 +55,21 @@ impl EditorRender {
                 .post_process(&self.context.get_options(), post_vfx, game_buffer);
             return;
         };
+
+        self.draw_game_inner(Helper {
+            editor,
+            level_editor,
+            screen_aabb,
+            interpolation_cache,
+            post_vfx,
+            global_options,
+            theme,
+        });
+    }
+
+    fn draw_game_inner(&mut self, helper: Helper<'_>) {
+        let theme = helper.theme;
+        let level_editor = helper.level_editor;
 
         {
             // Light SDF
@@ -52,34 +85,18 @@ impl EditorRender {
             );
         }
 
-        let game_screen = Aabb2::ZERO.extend_positive(game_buffer.size().as_f32());
-        macro_rules! draw_game {
-            ($alpha:expr, $buffer:expr) => {{
-                self.dither
-                    .finish(level_editor.real_time, &theme.transparent());
-                self.context.geng.draw2d().textured_quad(
-                    $buffer,
-                    &geng::PixelPerfectCamera,
-                    game_screen,
-                    self.dither.get_buffer(),
-                    crate::util::with_alpha(Color::WHITE, $alpha),
-                );
-                self.dither.start()
-            }};
-        }
+        // Prepare utility functions
 
-        // Level
-
-        let hover_color = editor.config.theme.hover;
+        let hover_color = helper.editor.config.theme.hover;
         let selecting_area = matches!(
-            editor.drag.as_ref().map(|drag| &drag.target),
+            helper.editor.drag.as_ref().map(|drag| &drag.target),
             Some(DragTarget::SelectionArea { .. })
         );
         let hovered_event = (!selecting_area)
             .then(|| level_editor.level_state.hovered_event())
             .flatten();
 
-        let select_color = editor.config.theme.select;
+        let select_color = helper.editor.config.theme.select;
 
         let get_color = |event_id: Option<usize>, theme: Theme| -> Color {
             let light_color = theme.light;
@@ -102,7 +119,7 @@ impl EditorRender {
                     } else {
                         light_color
                     };
-                let mod_color = if !editor.show_only_selected
+                let mod_color = if !helper.editor.show_only_selected
                     && level_editor
                         .selection
                         .is_light_selected(LightId { event: event_id })
@@ -143,6 +160,7 @@ impl EditorRender {
             1.0
         } * static_alpha;
 
+        let telegraph_width = helper.global_options.graphics.lights.telegraph_width;
         let draw_telegraph =
             |util: &UtilRender, tele: &LightTelegraph, framebuffer: &mut ugli::Framebuffer| {
                 let mut color = get_color(tele.light.event_id, theme);
@@ -152,7 +170,7 @@ impl EditorRender {
                 }); // telegraph brightness
                 util.draw_telegraph(
                     &tele.light.collider,
-                    global_options.graphics.lights.telegraph_width,
+                    telegraph_width,
                     color,
                     &level_editor.model.camera,
                     framebuffer,
@@ -169,11 +187,55 @@ impl EditorRender {
             );
         };
 
-        // Dynamic
-        let mut pixel_buffer = self.dither.start();
+        self.draw_game_actual(
+            helper,
+            Drawer {
+                static_alpha,
+                dynamic_alpha,
+                selecting_area,
+                select_color,
+                hover_color,
 
-        // Lights
+                get_color: &get_color,
+                draw_light: &draw_light,
+                draw_telegraph: &draw_telegraph,
+            },
+        );
+    }
+
+    fn draw_game_actual(&mut self, helper: Helper<'_>, drawer: Drawer<'_>) {
+        let theme = helper.theme;
+        let level_editor = helper.level_editor;
+        let draw_light = drawer.draw_light;
+        let draw_telegraph = drawer.draw_telegraph;
+
+        let game_buffer = &mut self.post_render.begin(self.game_texture.size(), theme.dark);
+        ugli::clear(game_buffer, Some(theme.dark), None, None);
+
+        let game_screen = Aabb2::ZERO.extend_positive(game_buffer.size().as_f32());
+        macro_rules! draw_game {
+            ($alpha:expr, $buffer:expr) => {{
+                self.dither
+                    .finish(level_editor.real_time, &theme.transparent());
+                self.context.geng.draw2d().textured_quad(
+                    $buffer,
+                    &geng::PixelPerfectCamera,
+                    game_screen,
+                    self.dither.get_buffer(),
+                    crate::util::with_alpha(Color::WHITE, $alpha),
+                );
+                self.dither.start()
+            }};
+        }
+
+        // TODO: extract further sections into functions
+        // difficult due to handling of post_render
+
         if let Some(level) = &level_editor.level_state.dynamic_level {
+            // Dynamic
+            let mut pixel_buffer = self.dither.start();
+
+            // Lights
             for tele in &level.telegraphs {
                 draw_telegraph(&self.util, tele, &mut pixel_buffer);
             }
@@ -188,28 +250,30 @@ impl EditorRender {
                     &mut pixel_buffer,
                 );
             }
-        }
-        let mut pixel_buffer = self
-            .dither
-            .finish(level_editor.real_time, &theme.transparent());
+            let mut pixel_buffer = self
+                .dither
+                .finish(level_editor.real_time, &theme.transparent());
 
-        // Telegraphs
-        if let Some(level) = &level_editor.level_state.dynamic_level {
-            for tele in &level.telegraphs {
-                draw_telegraph(&self.util, tele, &mut pixel_buffer);
+            // Telegraphs
+            if let Some(level) = &level_editor.level_state.dynamic_level {
+                for tele in &level.telegraphs {
+                    draw_telegraph(&self.util, tele, &mut pixel_buffer);
+                }
             }
+            self.context.geng.draw2d().textured_quad(
+                game_buffer,
+                &geng::PixelPerfectCamera,
+                game_screen,
+                self.dither.get_buffer(),
+                crate::util::with_alpha(Color::WHITE, drawer.dynamic_alpha),
+            );
         }
-        self.context.geng.draw2d().textured_quad(
-            game_buffer,
-            &geng::PixelPerfectCamera,
-            game_screen,
-            self.dither.get_buffer(),
-            crate::util::with_alpha(Color::WHITE, dynamic_alpha),
-        );
-        let mut pixel_buffer = self.dither.start();
 
-        // Lights
         if let Some(level) = &level_editor.level_state.static_level {
+            // Static
+            let mut pixel_buffer = self.dither.start();
+
+            // Lights
             for light in &level.lights {
                 draw_light(&self.util, light, &mut pixel_buffer);
             }
@@ -219,24 +283,25 @@ impl EditorRender {
                 &level_editor.model.camera,
                 &mut pixel_buffer,
             );
-        }
-        let mut pixel_buffer = self
-            .dither
-            .finish(level_editor.real_time, &theme.transparent());
 
-        // Telegraphs
-        if let Some(level) = &level_editor.level_state.static_level {
+            let mut pixel_buffer = self
+                .dither
+                .finish(level_editor.real_time, &theme.transparent());
+
+            // Telegraphs
             for tele in &level.telegraphs {
                 draw_telegraph(&self.util, tele, &mut pixel_buffer);
             }
+
+            self.context.geng.draw2d().textured_quad(
+                game_buffer,
+                &geng::PixelPerfectCamera,
+                game_screen,
+                self.dither.get_buffer(),
+                crate::util::with_alpha(Color::WHITE, drawer.static_alpha),
+            );
         }
-        self.context.geng.draw2d().textured_quad(
-            game_buffer,
-            &geng::PixelPerfectCamera,
-            game_screen,
-            self.dither.get_buffer(),
-            crate::util::with_alpha(Color::WHITE, static_alpha),
-        );
+
         let mut pixel_buffer = self.dither.start();
 
         // Render level state
@@ -245,10 +310,10 @@ impl EditorRender {
             self.context.geng.ugli(),
         );
         self.post_render
-            .self_process(&self.context.get_options(), post_vfx);
+            .self_process(&self.context.get_options(), helper.post_vfx);
         // Spotlight effect
         let spotlight = level_editor.model.vfx.spotlight.value.current.as_f32();
-        if spotlight > 0.0 && editor.preview_vfx {
+        if spotlight > 0.0 && helper.editor.preview_vfx {
             self.post_render.apply_sdf_mask(&self.lights_sdf, spotlight);
         }
         // Draw to screen
@@ -262,7 +327,7 @@ impl EditorRender {
             };
             if let Some((shape, danger)) = shape {
                 let collider = Collider {
-                    position: editor.cursor_world_pos_snapped,
+                    position: helper.editor.cursor_world_pos_snapped,
                     rotation: level_editor.place_rotation,
                     shape: shape.scaled(level_editor.place_scale),
                 };
@@ -328,7 +393,7 @@ impl EditorRender {
                     let num_points = (POINTS_DENSITY * event.movement.total_distance().as_f32())
                         .round() as usize;
                     if !event.movement.waypoints.is_empty() && num_points > 0 {
-                        let baked = interpolation_cache.get_or_bake(&event.movement);
+                        let baked = helper.interpolation_cache.get_or_bake(&event.movement);
                         let period = time_to_seconds(event.movement.duration()).max(r32(0.01)); // NOTE: avoid dividing by 0
                         let speed = r32(1.0 / 8.0); // game time per real time
                         let positions: Vec<draw2d::ColoredVertex> = (0..=num_points)
@@ -385,9 +450,9 @@ impl EditorRender {
                                     .selection
                                     .is_waypoint_selected(waypoints.light, id)
                             {
-                                select_color
-                            } else if !selecting_area && Some(i) == waypoints.hovered {
-                                hover_color
+                                drawer.select_color
+                            } else if !drawer.selecting_area && Some(i) == waypoints.hovered {
+                                drawer.hover_color
                             } else {
                                 color
                             };
@@ -503,7 +568,7 @@ impl EditorRender {
                 width,
                 height,
                 scale,
-            } => vec2(width, height) * scale * editor.view_zoom.current,
+            } => vec2(width, height) * scale * helper.editor.view_zoom.current,
             _ => unreachable!(),
         };
         let camera_view =
@@ -527,16 +592,20 @@ impl EditorRender {
             ugli::clear(&mut ui_buffer, Some(Rgba::TRANSPARENT_BLACK), None, None);
 
             let world_to_screen = |pos| {
-                crate::util::world_to_screen(&level_editor.model.camera, screen_aabb.size(), pos)
+                crate::util::world_to_screen(
+                    &level_editor.model.camera,
+                    helper.screen_aabb.size(),
+                    pos,
+                )
             };
 
             let grid_thick = 5.0; // in pixels
             let grid_thin = 3.0; // in pixels
 
             // Grid
-            if options.show_grid {
+            if helper.editor.render_options.show_grid {
                 let color = crate::util::with_alpha(Color::lerp(theme.dark, theme.light, 0.7), 0.8);
-                let grid_size = editor.grid.cell_size.as_f32();
+                let grid_size = helper.editor.grid.cell_size.as_f32();
 
                 let view = level_editor
                     .model
@@ -561,7 +630,7 @@ impl EditorRender {
                     a_color: color,
                 };
 
-                let thick = editor.config.grid.thick_every as i64;
+                let thick = helper.editor.config.grid.thick_every as i64;
                 for x in -view.x..=view.x {
                     // Vertical
                     let width = if thick > 0 && x % thick == 0 {
@@ -617,13 +686,13 @@ impl EditorRender {
             }
 
             // Selection
-            if let Some(drag) = &editor.drag
+            if let Some(drag) = &helper.editor.drag
                 && let DragTarget::SelectionArea { .. } = drag.target
             {
                 let color = Color::lerp(theme.dark, theme.highlight, 0.5);
                 let selection = Aabb2::from_corners(
                     drag.from_screen,
-                    world_to_screen(editor.cursor_world_pos.as_f32()),
+                    world_to_screen(helper.editor.cursor_world_pos.as_f32()),
                 );
                 let pixel = ctl_render_core::get_pixel_scale(ui_buffer.size());
                 let width = 2.0 * pixel;
