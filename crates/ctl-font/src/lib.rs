@@ -6,6 +6,17 @@ struct QuadVertex {
     a_pos: vec2<f32>,
 }
 
+#[derive(ugli::Vertex)]
+pub struct GlyphInstance {
+    pub i_z: f32,
+    pub i_color: Rgba<f32>,
+    pub i_pos: vec2<f32>,
+    pub i_size: vec2<f32>,
+    pub i_uv_pos: vec2<f32>,
+    pub i_uv_size: vec2<f32>,
+    pub i_model_matrix: mat3<f32>,
+}
+
 struct Glyph {
     texture_pos: Aabb2<usize>,
 }
@@ -45,20 +56,19 @@ impl Font {
 
     pub fn measure(&self, text: &str, size: f32) -> Aabb2<f32> {
         let mut measure = Aabb2::ZERO;
-        self.draw_with_impl(text, geng::TextAlign::LEFT, |glyphs, _texture| {
-            for glyph in glyphs {
-                measure = Aabb2 {
-                    min: vec2(
-                        partial_min(measure.min.x, glyph.i_pos.x),
-                        partial_min(measure.min.y, glyph.i_pos.y),
-                    ),
-                    max: vec2(
-                        partial_max(measure.max.x, glyph.i_pos.x + glyph.i_size.x),
-                        partial_max(measure.max.y, glyph.i_pos.y + glyph.i_size.y),
-                    ),
-                };
-            }
-        });
+        let glyphs = self.render_inner(text, geng::TextAlign::LEFT);
+        for glyph in glyphs {
+            measure = Aabb2 {
+                min: vec2(
+                    partial_min(measure.min.x, glyph.i_pos.x),
+                    partial_min(measure.min.y, glyph.i_pos.y),
+                ),
+                max: vec2(
+                    partial_max(measure.max.x, glyph.i_pos.x + glyph.i_size.x),
+                    partial_max(measure.max.y, glyph.i_pos.y + glyph.i_size.y),
+                ),
+            };
+        }
         measure.map(|x| x * size)
     }
 
@@ -95,8 +105,68 @@ impl Font {
         text: impl AsRef<str>,
         z_index: f32,
         options: TextRenderOptions,
-        mut transform: mat3<f32>,
+        transform: mat3<f32>,
         params: ugli::DrawParameters,
+    ) {
+        let mut glyphs = Vec::new();
+        self.render_with(text, z_index, options, transform, &mut glyphs);
+        if glyphs.is_empty() {
+            return;
+        }
+
+        let glyphs = ugli::VertexBuffer::new_dynamic(&self.ugli, glyphs);
+        let framebuffer_size = framebuffer.size();
+        ugli::draw(
+            framebuffer,
+            &self.program,
+            ugli::DrawMode::TriangleFan,
+            ugli::instanced(&self.quad, &glyphs),
+            (
+                ugli::uniforms! {
+                    u_texture: &self.texture,
+                    u_texture_size: self.texture.size(),
+                },
+                camera.uniforms(framebuffer_size.map(|x| x as f32)),
+            ),
+            params.clone(),
+        );
+    }
+
+    fn render_inner(&self, text: &str, align: geng::TextAlign) -> Vec<geng::font::GlyphInstance> {
+        let mut pos = 0.0;
+        let mut glyphs = Vec::new();
+        let texture_size = self.texture.size().map(|x| x as f32);
+        for (i, c) in text.chars().enumerate() {
+            if c == ' ' {
+                pos += self.config.space_size / self.base_size;
+                continue;
+            }
+            if i != 0 {
+                pos += self.config.kerning / self.base_size;
+            }
+            let glyph = self.glyphs.get(&c).unwrap_or(&self.error);
+            glyphs.push(geng::font::GlyphInstance {
+                i_pos: vec2(pos, 0.0),
+                i_size: glyph.texture_pos.size().map(|x| x as f32) / self.base_size,
+                i_uv_pos: glyph.texture_pos.bottom_left().map(|x| x as f32) / texture_size,
+                i_uv_size: glyph.texture_pos.size().map(|x| x as f32) / texture_size,
+            });
+            pos += glyph.texture_pos.width() as f32 / self.base_size;
+        }
+        for glyph in &mut glyphs {
+            glyph.i_pos.x -= pos * align.0;
+        }
+        glyphs
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_with(
+        &self,
+        text: impl AsRef<str>,
+        z_index: f32,
+        options: TextRenderOptions,
+        mut transform: mat3<f32>,
+        buffer: &mut Vec<GlyphInstance>,
     ) {
         let text = text.as_ref();
 
@@ -117,62 +187,47 @@ impl Font {
                 * mat3::scale_uniform(options.size)
                 * mat3::translate(-align);
 
-            self.draw_with_impl(line, geng::TextAlign::CENTER, |glyphs, texture| {
-                let glyphs = ugli::VertexBuffer::new_dynamic(&self.ugli, glyphs.to_vec());
-                let framebuffer_size = framebuffer.size();
-                ugli::draw(
-                    framebuffer,
-                    &self.program,
-                    ugli::DrawMode::TriangleFan,
-                    ugli::instanced(&self.quad, &glyphs),
-                    (
-                        ugli::uniforms! {
-                            u_z: z_index,
-                            u_texture: texture,
-                            u_texture_size: texture.size(),
-                            u_model_matrix: line_transform,
-                            u_color: options.color,
-                        },
-                        camera.uniforms(framebuffer_size.map(|x| x as f32)),
-                    ),
-                    params.clone(),
-                );
-            });
+            let glyphs = self.render_inner(line, geng::TextAlign::CENTER);
+            buffer.extend(glyphs.into_iter().map(|glyph| GlyphInstance {
+                i_z: z_index,
+                i_color: options.color,
+                i_pos: glyph.i_pos,
+                i_size: glyph.i_size,
+                i_uv_pos: glyph.i_uv_pos,
+                i_uv_size: glyph.i_uv_size,
+                i_model_matrix: line_transform,
+            }));
             transform *= mat3::translate(vec2(0.0, -options.size));
         }
     }
 
-    fn draw_with_impl(
+    pub fn draw_rendered(
         &self,
-        text: &str,
-        align: geng::TextAlign,
-        f: impl FnOnce(&[geng::font::GlyphInstance], &ugli::Texture),
+        glyphs: Vec<GlyphInstance>,
+        framebuffer: &mut ugli::Framebuffer,
+        camera: &impl AbstractCamera2d,
+        params: ugli::DrawParameters,
     ) {
-        let mut pos = 0.0;
-        let mut glyphs = Vec::new();
-        for (i, c) in text.chars().enumerate() {
-            if c == ' ' {
-                pos += self.config.space_size / self.base_size;
-                continue;
-            }
-            if i != 0 {
-                pos += self.config.kerning / self.base_size;
-            }
-            let glyph = self.glyphs.get(&c).unwrap_or(&self.error);
-            glyphs.push(geng::font::GlyphInstance {
-                i_pos: vec2(pos, 0.0),
-                i_size: glyph.texture_pos.size().map(|x| x as f32) / self.base_size,
-                i_uv_pos: glyph.texture_pos.bottom_left().map(|x| x as f32)
-                    / self.texture.size().map(|x| x as f32),
-                i_uv_size: glyph.texture_pos.size().map(|x| x as f32)
-                    / self.texture.size().map(|x| x as f32),
-            });
-            pos += glyph.texture_pos.width() as f32 / self.base_size;
+        if glyphs.is_empty() {
+            return;
         }
-        for glyph in &mut glyphs {
-            glyph.i_pos.x -= pos * align.0;
-        }
-        f(&glyphs, &self.texture);
+
+        let glyphs = ugli::VertexBuffer::new_dynamic(&self.ugli, glyphs);
+        let framebuffer_size = framebuffer.size();
+        ugli::draw(
+            framebuffer,
+            &self.program,
+            ugli::DrawMode::TriangleFan,
+            ugli::instanced(&self.quad, &glyphs),
+            (
+                ugli::uniforms! {
+                    u_texture: &self.texture,
+                    u_texture_size: self.texture.size(),
+                },
+                camera.uniforms(framebuffer_size.map(|x| x as f32)),
+            ),
+            params,
+        );
     }
 }
 

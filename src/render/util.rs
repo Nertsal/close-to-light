@@ -79,15 +79,23 @@ impl UtilRender {
         masked.return_mask(frame);
 
         // Text
-        for text in geometry.text {
-            self.draw_text_with(
-                text.text,
-                text.position,
-                text.z_index,
-                text.options,
+        if !geometry.text.is_empty() {
+            let mut text_geometry = Vec::new();
+            for text in geometry.text {
+                self.render_text_with(
+                    text.text,
+                    text.position,
+                    text.z_index,
+                    text.options,
+                    &mut text_geometry,
+                );
+            }
+            self.draw_text_rendered(
+                text_geometry,
                 ugli::DrawParameters {
-                    blend_mode: Some(ugli::BlendMode::straight_alpha()),
-                    depth_func: Some(ugli::DepthFunc::LessOrEqual),
+                    // blend_mode: Some(ugli::BlendMode::straight_alpha()),
+                    // depth_func: Some(ugli::DepthFunc::LessOrEqual),
+                    depth_func: None,
                     ..default()
                 },
                 camera,
@@ -291,6 +299,35 @@ impl UtilRender {
             transform,
             params.clone(),
         );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_text_with(
+        &self,
+        text: impl AsRef<str>,
+        position: vec2<impl Float>,
+        z_index: f32,
+        options: TextRenderOptions,
+        buffer: &mut Vec<ctl_font::GlyphInstance>,
+    ) {
+        let text = text.as_ref();
+        let font = &self.context.assets.fonts.pixel;
+
+        let position = position.map(|x| x.as_f32());
+        let transform = mat3::translate(position);
+        font.render_with(text, z_index, options, transform, buffer);
+    }
+
+    /// NOTE: the buffer must be rendered using the same font.
+    pub fn draw_text_rendered(
+        &self,
+        buffer: Vec<ctl_font::GlyphInstance>,
+        params: ugli::DrawParameters,
+        camera: &impl geng::AbstractCamera2d,
+        framebuffer: &mut ugli::Framebuffer,
+    ) {
+        let font = &self.context.assets.fonts.pixel;
+        font.draw_rendered(buffer, framebuffer, camera, params);
     }
 
     pub fn draw_fire(
