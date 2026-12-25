@@ -95,19 +95,21 @@ impl History {
         }
     }
 
-    pub fn save_state(&mut self, level: &Level, label: HistoryLabel) {
+    /// Returns `true` if the new state has been written to buffer (change detected).
+    pub fn save_state(&mut self, level: &Level, label: HistoryLabel) -> bool {
         if *level == self.buffer_state {
             // State did not change
-            return;
+            return false;
         }
 
         if self.buffer_label.should_merge(&label) {
             // Merge changes
             self.buffer_state = level.clone();
-            return;
+            return true;
         }
 
-        self.save_force(level, label)
+        self.save_force(level, label);
+        true
     }
 
     /// Flush all buffered changes, if there are any.

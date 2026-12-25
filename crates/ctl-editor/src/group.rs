@@ -367,6 +367,7 @@ impl Editor {
             level_editor.level.clone(),
         ) {
             level_editor.model.level.level = level;
+            level_editor.changed_cache = Some(false);
             self.group.cached = group;
         } else {
             log::error!("Failed to update the level cache");
@@ -392,6 +393,24 @@ impl Editor {
             }
         }
         false
+    }
+
+    /// Checks whether the level might have been changed (possible false negative) using a cache.
+    /// More efficient than [`Self::is_changed`] but might not react to changes immediately.
+    pub fn is_changed_cached(&mut self) -> bool {
+        let Some(level_editor) = &mut self.level_edit else {
+            return false;
+        };
+        match level_editor.changed_cache {
+            Some(c) => c,
+            None => {
+                let changed = self.is_changed();
+                if let Some(level_editor) = &mut self.level_edit {
+                    level_editor.changed_cache = Some(changed);
+                }
+                changed
+            }
+        }
     }
 
     /// Create a popup window with a message for the given action.

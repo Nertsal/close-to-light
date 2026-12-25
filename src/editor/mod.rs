@@ -334,7 +334,9 @@ impl geng::State for EditorState {
             .extend_positive(framebuffer.size().as_f32())
             .fit_aabb(vec2(16.0, 9.0), vec2::splat(0.5));
         let (can_focus, actions) = if !self.editor.render_options.hide_ui {
-            self.ui.layout(&self.editor, &mut self.ui_context)
+            let level_changed = self.editor.is_changed_cached();
+            self.ui
+                .layout(&self.editor, level_changed, &mut self.ui_context)
         } else {
             (true, vec![])
         };

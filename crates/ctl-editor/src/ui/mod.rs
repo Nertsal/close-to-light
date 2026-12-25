@@ -32,6 +32,7 @@ impl EditorUi {
     pub fn layout(
         &mut self,
         editor: &Editor,
+        level_changed: bool,
         context: &mut UiContext,
     ) -> (bool, Vec<EditorStateAction>) {
         let mut actions = vec![];
@@ -128,7 +129,7 @@ impl EditorUi {
         }
 
         let unsaved = top_bar.cut_right(font_size * 7.0);
-        if editor.is_changed() {
+        if level_changed {
             let text = context
                 .state
                 .get_root_or(|| TextWidget::new("Save to apply changes").aligned(vec2(1.0, 0.5)));

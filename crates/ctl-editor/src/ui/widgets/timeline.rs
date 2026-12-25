@@ -31,6 +31,8 @@ pub struct TimelineWidget {
     expansion: SecondOrderState<f32>,
     /// The whole allocated position including the side panels.
     pub allocated_position: WidgetState,
+    pub left_panel: WidgetState,
+    pub right_panel: WidgetState,
     /// Interactive position of the moving timeline itself.
     pub state: WidgetState,
     pub ceiling: WidgetState,
@@ -78,6 +80,8 @@ impl TimelineWidget {
             cursor_pos: vec2::ZERO,
             expansion: SecondOrderState::new(3.0, 1.0, 1.0, 0.0),
             allocated_position: WidgetState::new(),
+            left_panel: WidgetState::new(),
+            right_panel: WidgetState::new(),
             state: WidgetState::new(),
             ceiling: WidgetState::new(),
             extra_line: WidgetState::new(),
@@ -1217,6 +1221,10 @@ impl TimelineWidget {
 
         {
             // Left panel - Current time
+            let _l = context.state.start_layer();
+
+            self.left_panel.update(left_panel, context);
+
             let mut current_time = left_panel.split_top(0.5);
             current_time.cut_left(current_time.width() * 0.1);
             let time = context.state.get_or(self.state.id, || {
@@ -1299,6 +1307,8 @@ impl TimelineWidget {
 
         {
             // Right panel - Timing subdivision
+            let _l = context.state.start_layer();
+
             let allowed_subdivisions = [1, 2, 3, 4, 6, 8, 12, 16];
             let current_subdivision = BeatTime::WHOLE.units() / level_editor.beat_snap.units();
             let current_i = allowed_subdivisions
@@ -1308,6 +1318,7 @@ impl TimelineWidget {
             let mut new_i = current_i;
 
             let mut panel = right_panel;
+            self.right_panel.update(panel, context);
 
             let text_pos = panel.split_top(0.5);
             let text = context.state.get_or(self.state.id, || {
@@ -1577,6 +1588,15 @@ impl Widget for TimelineWidget {
             .quad_fill(bounds.extend_uniform(width), width, theme.dark, geometry);
 
         // Side panels
+        // {
+        //     let _l = context.geometry.override_z_index(1);
+        //     context
+        //         .geometry
+        //         .quad_fill(self.left_panel.position, width, theme.dark, geometry);
+        //     context
+        //         .geometry
+        //         .quad_fill(self.right_panel.position, width, theme.dark, geometry);
+        // }
 
         context.geometry.quad_outline(
             self.allocated_position.position.extend_uniform(width),

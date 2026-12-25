@@ -10,6 +10,8 @@ pub struct LevelEditor {
     pub static_level: PlayLevel,
     /// Current state of the level.
     pub level: Level,
+    /// A cache to make change detection a bit lazier.
+    pub changed_cache: Option<bool>,
 
     /// Simulation model.
     pub model: Model,
@@ -405,6 +407,7 @@ impl LevelEditor {
             history: History::new(&level.level.data),
             clipboard: EditorClipboard::new(),
             selection: Selection::new(),
+            changed_cache: None,
 
             place_rotation: Angle::ZERO,
             place_scale: Coord::ONE,
@@ -542,7 +545,10 @@ impl LevelEditor {
     #[track_caller]
     pub fn save_state(&mut self, label: HistoryLabel) {
         log::trace!("save_state called by {}", std::panic::Location::caller());
-        self.history.save_state(&self.level, label);
+        if self.history.save_state(&self.level, label) {
+            // changed state
+            self.changed_cache = None;
+        }
     }
 
     /// Flush all buffered changes to the undo stack, if there are any.
@@ -550,6 +556,8 @@ impl LevelEditor {
     pub fn flush_changes(&mut self, label: Option<HistoryLabel>) {
         log::trace!("flush_changes called by {}", std::panic::Location::caller());
         self.history.flush(&self.level, label.unwrap_or_default());
+        // might have changed level
+        self.changed_cache = None;
     }
 
     #[track_caller]
