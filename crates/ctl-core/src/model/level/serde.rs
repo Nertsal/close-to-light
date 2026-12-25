@@ -329,7 +329,7 @@ impl TimedEvent {
 }
 
 impl LightEvent {
-    pub fn instantiate(self, event_id: Option<usize>) -> Light {
+    pub fn instantiate(&self, event_id: Option<usize>) -> Light {
         let collider = Collider::new(vec2::ZERO, self.shape);
         Light {
             base_collider: collider.clone(),

@@ -218,7 +218,7 @@ pub fn render_light(
     cache: &mut InterpolationCache,
 ) -> (Option<Light>, Option<LightTelegraph>, Vec<LightWaypoint>) {
     let movement = &event.movement;
-    let base_light = event.clone().instantiate(event_id);
+    let base_light = event.instantiate(event_id);
     let base_tele = base_light.clone().into_telegraph();
     let duration = event.movement.duration();
 
