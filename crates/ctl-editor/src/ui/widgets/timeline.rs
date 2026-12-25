@@ -1159,44 +1159,46 @@ impl TimelineWidget {
         self.cursor_pos = context.cursor.position;
         self.expansion.update(context.delta_time);
 
-        // let pixel = PPU as f32; //ctl_render_core::get_pixel_scale(context.screen.size().map(|x| x as usize));
-        let pixel = position.height() / 19.0;
-        self.ppu = pixel;
-        {
-            // Try aligning better to pixels if doesnt change size too much
-            let mut quart = self.ppu * 4.0;
-            if quart.fract() < 0.05 || quart.fract() > 0.95 {
-                quart = quart.round();
-            }
-            self.ppu = quart / 4.0;
-        }
+        let layout_pixel_size = position.height() / 19.0;
+        self.ppu = (ctl_render_core::get_pixel_scale(context.screen.size().map(|x| x as usize))
+            * 0.5)
+            .ceil()
+            .max(0.5);
+        // {
+        //     // Try aligning better to pixels if doesnt change size too much
+        //     let mut quart = self.ppu * 4.0;
+        //     if quart.fract() <= 0.1 || quart.fract() >= 0.9 {
+        //         quart = quart.round();
+        //     }
+        //     self.ppu = quart / 4.0;
+        // }
 
         let allocated_position = position;
         let panel_width = 5.0 * context.layout_size;
 
         // Expand the timeline view up
-        let expansion = self.expansion.current * pixel * (LIGHT_LINE_WIDTH + LIGHT_LINE_SPACE);
+        let expansion = self.expansion.current * self.ppu * (LIGHT_LINE_WIDTH + LIGHT_LINE_SPACE);
         let mut position = position
             .extend_up(expansion)
             .extend_symmetric(vec2(-panel_width, 0.0));
         let state_top = position.max.y;
 
-        let ceiling = position.cut_top(pixel * 3.0);
+        let ceiling = position.cut_top(layout_pixel_size * 3.0);
         self.ceiling.update(ceiling, context);
 
-        let extra = position.cut_top(pixel * 3.0);
+        let extra = position.cut_top(layout_pixel_size * 3.0);
         self.extra_line.update(extra, context);
-        position.cut_top(pixel * 2.0);
+        position.cut_top(layout_pixel_size * 2.0);
 
-        let lights = position.cut_top(pixel * LIGHT_LINE_WIDTH + expansion);
+        let lights = position.cut_top(layout_pixel_size * LIGHT_LINE_WIDTH + expansion);
         self.lights_line.update(lights, context);
-        position.cut_top(pixel * 4.0);
+        position.cut_top(layout_pixel_size * 4.0);
 
-        let main = position.cut_top(pixel * 16.0);
+        let main = position.cut_top(layout_pixel_size * 16.0);
         self.main_line.update(main, context);
-        position.cut_top(pixel * 4.0);
+        position.cut_top(layout_pixel_size * 4.0);
 
-        let highlight = position.cut_top(pixel * 16.0);
+        let highlight = position.cut_top(layout_pixel_size * 16.0);
         self.highlight_line.update(highlight, context);
 
         let scroll_speed = editor
@@ -1683,12 +1685,10 @@ impl Widget for IconButtonWidget {
                 }
 
                 let size = (self.texture.size().as_f32() * pixel_scale).map(|x| x.round() as usize);
-                let position = geng_utils::pixel::pixel_perfect_aabb(
+                let position = ctl_util::pixel_perfect_aabb_direct(
                     self.state.position.center(),
                     vec2(0.5, 0.5),
-                    size,
-                    &geng::PixelPerfectCamera,
-                    context.geometry.framebuffer_size.as_f32(),
+                    size.as_f32(),
                 );
 
                 context.geometry.texture(

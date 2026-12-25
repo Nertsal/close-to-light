@@ -370,13 +370,7 @@ impl GeometryContext {
     ) {
         let size = (texture.uv.size() * texture.texture.size().as_f32() * self.pixel_scale * scale)
             .map(|x| x.round() as usize);
-        let position = geng_utils::pixel::pixel_perfect_aabb(
-            center,
-            vec2(0.5, 0.5),
-            size,
-            &geng::PixelPerfectCamera,
-            self.framebuffer_size.as_f32(),
-        );
+        let position = ctl_util::pixel_perfect_aabb_direct(center, vec2(0.5, 0.5), size.as_f32());
 
         self.texture(position, mat3::identity(), color, texture, geometry)
     }
