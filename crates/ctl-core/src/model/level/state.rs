@@ -107,11 +107,19 @@ impl LevelState {
                 if self.time < event.time - precede_time {
                     return;
                 }
-                let (light, telegraph, waypoints) =
-                    render_light(light, time, event_id, precede_time, &timing, cache);
-                self.lights.extend(light);
-                self.telegraphs.extend(telegraph);
-                self.waypoints.extend(waypoints);
+                render_light(
+                    light,
+                    time,
+                    event_id,
+                    precede_time,
+                    &timing,
+                    cache,
+                    RenderBuffer {
+                        lights: &mut self.lights,
+                        telegraphs: &mut self.telegraphs,
+                        waypoints: &mut self.waypoints,
+                    },
+                );
             }
             Event::Effect(effect) => {
                 let Some(vfx) = vfx else { return };
@@ -209,85 +217,89 @@ impl LevelState {
     }
 }
 
-pub fn render_light(
+struct RenderBuffer<'a> {
+    lights: &'a mut Vec<Light>,
+    telegraphs: &'a mut Vec<LightTelegraph>,
+    waypoints: &'a mut Vec<LightWaypoint>,
+}
+
+fn render_light(
     event: &LightEvent,
     relative_time: Time,
     event_id: Option<usize>,
     precede_time: Time,
     timing: &TimingPoint,
     cache: &mut InterpolationCache,
-) -> (Option<Light>, Option<LightTelegraph>, Vec<LightWaypoint>) {
+    output: RenderBuffer<'_>,
+) {
     let movement = &event.movement;
     let base_light = event.instantiate(event_id);
     let base_tele = base_light.clone().into_telegraph();
     let duration = event.movement.duration();
 
     // Light
-    let light = (relative_time > Time::ZERO && relative_time < duration).then(|| {
+    if relative_time > Time::ZERO && relative_time < duration {
         let transform = cache.get_or_bake_at(&event.movement, relative_time);
         let mut main_light = base_tele.light.clone();
         main_light.collider = base_light.collider.transformed(transform);
         let (id, _, closest_time) = event.movement.closest_waypoint(relative_time);
         main_light.closest_waypoint = (closest_time - relative_time, id);
         main_light.hollow = transform.hollow;
-        main_light
-    });
+        output.lights.push(main_light);
+    }
 
     // Telegraph
     let relative_time = relative_time + precede_time;
-    let (telegraph, waypoints) = if relative_time > duration {
-        (None, vec![])
-    } else {
+    if relative_time <= duration {
         let transform = cache.get_or_bake_at(&event.movement, relative_time);
         let mut main_tele = base_tele.clone();
         main_tele.light.collider = base_light.collider.transformed(transform);
+        output.telegraphs.push(main_tele);
 
         let mut last_pos = movement.initial.transform.translation;
-        let waypoints = movement
-            .timed_transforms()
-            .take(movement.waypoints.len()) // Ignore the last position
-            .skip(1) // Ignore the initial position
-            .filter_map(|(_, transform, time)| {
-                let relative_time = relative_time - time;
+        output.waypoints.extend(
+            movement
+                .timed_transforms()
+                .take(movement.waypoints.len()) // Ignore the last position
+                .skip(1) // Ignore the initial position
+                .filter_map(|(_, transform, time)| {
+                    let relative_time = relative_time - time;
 
-                // TODO: move these constants into some config
-                let radius_max = 0.2;
-                let width = 0.05;
-                let beat_time = timing.beat_time.as_f32();
-                let fade_in = 0.5 * beat_time;
-                let fade_out = 0.75 * beat_time;
+                    // TODO: move these constants into some config
+                    let radius_max = 0.2;
+                    let width = 0.05;
+                    let beat_time = timing.beat_time.as_f32();
+                    let fade_in = 0.5 * beat_time;
+                    let fade_out = 0.75 * beat_time;
 
-                let t = time_to_seconds(relative_time).as_f32();
-                let t = (t / fade_in + 1.0).min(1.0 - t / fade_out).max(0.0);
-                let radius = r32(t * radius_max);
+                    let t = time_to_seconds(relative_time).as_f32();
+                    let t = (t / fade_in + 1.0).min(1.0 - t / fade_out).max(0.0);
+                    let radius = r32(t * radius_max);
 
-                let waypoint = (last_pos != transform.translation
-                    && (Time::ZERO..seconds_to_time(r32(fade_in + fade_out)))
-                        .contains(&relative_time)
-                    && radius.as_f32() > width)
-                    .then(|| {
-                        let shape = match base_light.collider.shape {
-                            Shape::Circle { .. } => Shape::circle(radius),
-                            Shape::Line { .. } => Shape::line(radius / r32(2.0)),
-                            Shape::Rectangle { .. } => Shape::rectangle(vec2::splat(radius)),
-                        };
-                        let collider = Collider {
-                            shape,
-                            ..base_light.collider.transformed(transform)
-                        };
-                        let mut light = base_light.clone();
-                        light.collider = collider;
-                        LightWaypoint {
-                            time: relative_time - time,
-                            light,
-                        }
-                    });
-                last_pos = transform.translation;
-                waypoint
-            });
-
-        (Some(main_tele), waypoints.collect())
-    };
-
-    (light, telegraph, waypoints)
+                    let waypoint = (last_pos != transform.translation
+                        && (Time::ZERO..seconds_to_time(r32(fade_in + fade_out)))
+                            .contains(&relative_time)
+                        && radius.as_f32() > width)
+                        .then(|| {
+                            let shape = match base_light.collider.shape {
+                                Shape::Circle { .. } => Shape::circle(radius),
+                                Shape::Line { .. } => Shape::line(radius / r32(2.0)),
+                                Shape::Rectangle { .. } => Shape::rectangle(vec2::splat(radius)),
+                            };
+                            let collider = Collider {
+                                shape,
+                                ..base_light.collider.transformed(transform)
+                            };
+                            let mut light = base_light.clone();
+                            light.collider = collider;
+                            LightWaypoint {
+                                time: relative_time - time,
+                                light,
+                            }
+                        });
+                    last_pos = transform.translation;
+                    waypoint
+                }),
+        );
+    }
 }
