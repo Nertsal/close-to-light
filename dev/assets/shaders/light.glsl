@@ -26,17 +26,18 @@ uniform sampler2D u_texture;
 uniform float u_hollow_cut;
 
 void main() {
-    vec4 color = texture2D(u_texture, v_vt);
+    float alpha = texture2D(u_texture, v_vt).a;
 
     // Hollow cut
     float h_max_pre = (1.0 - u_hollow_cut) / 2.0;
     float hollow_max = u_sdf_pad + (1.0 - u_sdf_pad) * h_max_pre;
-    color.a = 1.0 - abs(color.a - hollow_max) / h_max_pre;
+    alpha = 1.0 - abs(alpha - hollow_max) / h_max_pre;
 
     vec4 m_color = u_color * v_color;
-    color.rgb *= m_color.rgb;
+    vec4 color = vec4(m_color.rgb, alpha);
 
-    color = vec4(color.rgb * color.a, m_color.a); // Premultiply alpha
+    color = vec4(color.rgb * alpha, m_color.a); // Premultiply alpha
+
     gl_FragColor = color;
 }
 #endif
