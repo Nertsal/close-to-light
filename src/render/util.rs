@@ -93,9 +93,8 @@ impl UtilRender {
             self.draw_text_rendered(
                 text_geometry,
                 ugli::DrawParameters {
-                    // blend_mode: Some(ugli::BlendMode::straight_alpha()),
-                    // depth_func: Some(ugli::DepthFunc::LessOrEqual),
-                    depth_func: None,
+                    blend_mode: Some(ugli::BlendMode::straight_alpha()),
+                    depth_func: Some(ugli::DepthFunc::LessOrEqual),
                     ..default()
                 },
                 camera,
